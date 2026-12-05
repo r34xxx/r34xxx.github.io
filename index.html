@@ -43,12 +43,6 @@
   --display:'Sora',var(--sans);
   --mono:'JetBrains Mono',ui-monospace,monospace;
   --cardw:230px;
-  /* Component sizing tokens — breakpoints only retune these instead of
-     repeating the same four rules at every width. */
-  --dock-btn:48px; --dock-rad:12px;
-  --vd-btn:42px; --vd-ico:19px; --vd-rad:11px; --vd-count:48px; --vd-cfs:12px;
-  --vd-pad:6px; --vd-bot:18px; --vd-mx:20px;
-  --vs-pad:68px 78px 88px;
 }
 html{scroll-behavior:smooth;overflow-x:clip}
 body{position:relative;min-height:100vh;background:var(--bg);color:var(--tx);font:400 15px/1.55 var(--sans);padding-bottom:124px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
@@ -288,6 +282,9 @@ body.locked .to-top{opacity:0;pointer-events:none;transform:translateY(8px)}
 .reel-vp::-webkit-scrollbar{display:none}
 .reel-slide{height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;display:flex;align-items:center;justify-content:center;background:#000;touch-action:pan-y}
 .reel-media{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none;touch-action:pan-y}
+/* The overlay chrome must not swallow a swipe: every piece stays pannable
+   so vertical navigation works even when a gesture starts on it. */
+.reel-meta,.reel-count,.reel-close,.reel-actions,.reel-actions *,.reel-zoombar,.reel-zoombar *{touch-action:pan-y}
 .reel-state{position:absolute;inset:0;z-index:17;display:none;align-items:center;justify-content:center;pointer-events:none}
 .reel-state.visible,.reel-state.flash{display:flex}
 .reel-state-ico{width:82px;height:82px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(5,7,11,.58);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 18px 44px rgba(0,0,0,.5)}
@@ -308,6 +305,14 @@ body.locked .to-top{opacity:0;pointer-events:none;transform:translateY(8px)}
 .reel-fab{width:46px;height:46px;border-radius:50%;background:rgba(5,7,10,.55);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center;transition:background var(--dur),border-color var(--dur)}
 .reel-fab:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28)}
 .reel-fab:disabled{opacity:.28;pointer-events:none}
+/* Zoom bar — stills only (images & GIFs). Videos keep the existing controls. */
+.reel-zoombar{position:absolute;left:20px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:rgba(5,7,10,.6);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.reel-zbtn{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#eef1f6;transition:background var(--dur),color var(--dur)}
+.reel-zbtn:hover{background:rgba(255,255,255,.16);color:#fff}
+.reel-zbtn:disabled{opacity:.3;pointer-events:none}
+.reel-zlvl{min-width:46px;text-align:center;font:700 11px var(--mono);color:#dfe4ec;font-variant-numeric:tabular-nums;padding:0 2px}
+.reel-slide.zoomed .reel-media{cursor:grab}
+.reel-slide.zoomed .reel-media:active{cursor:grabbing}
 .reel-err{display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--dim);text-align:center;padding:24px}
 
 /* ── 9 · MODALS / AGE GATE ─────────────────────────────────────────── */
@@ -650,6 +655,11 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
     <button class="reel-fab" id="reelMute" data-tip="Unmute  M" aria-label="Toggle sound"></button>
     <button class="reel-fab" id="reelInfo" data-tip="Post details  i" aria-label="Post details"></button>
   </div>
+  <div class="reel-zoombar" id="reelZoomBar" hidden aria-label="Zoom controls">
+    <button class="reel-zbtn" id="reelZoomOut" data-tip="Zoom out  -" aria-label="Zoom out"></button>
+    <span class="reel-zlvl" id="reelZoomLvl">100%</span>
+    <button class="reel-zbtn" id="reelZoomIn" data-tip="Zoom in  +" aria-label="Zoom in"></button>
+  </div>
 </div>
 
 <!-- SETTINGS -->
@@ -707,6 +717,10 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
         <tr><th><kbd>↑</kbd> / <kbd>↓</kbd> / <kbd>PgUp</kbd> / <kbd>PgDn</kbd></th><td>Previous / next post</td></tr>
         <tr><th><kbd>Space</kbd></th><td>Play / pause current video</td></tr>
         <tr><th><kbd>M</kbd></th><td>Mute / unmute</td></tr>
+        <tr class="grp"><td colspan="2">Vertical scrolling mode — still images & GIFs</td></tr>
+        <tr><th><kbd>+</kbd> / <kbd>-</kbd></th><td>Zoom in / out</td></tr>
+        <tr><th><kbd>0</kbd></th><td>Reset zoom</td></tr>
+        <tr><th>Double-tap</th><td>Toggle zoom on the image</td></tr>
       </table>
     </div>
   </div>
@@ -822,6 +836,7 @@ setIcon('lbDl','open'); setIcon('lbOpen','external'); setIcon('lbCopy','copy'); 
 setIcon('lbInfo','info');
 setIcon('zIn','plus'); setIcon('zOut','minus'); setIcon('zRst','reset');
 setIcon('reelPrev','chevU'); setIcon('reelNext','chevD'); setIcon('reelMute','sound'); setIcon('reelInfo','info');
+setIcon('reelZoomIn','plus',16); setIcon('reelZoomOut','minus',16);
 setIcon('reelClose','close',20);
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -1210,7 +1225,13 @@ function cardEl(p) {
     '</div>';
   const img = el.querySelector('img');
   img.referrerPolicy = 'strict-origin-when-cross-origin';
-  const order = [m.thumb, m.file, cleanUrl(p.sample_url), cleanUrl(p.preview_url)].filter((u,i,a) => u && a.indexOf(u) === i);
+  /* GIF posts: show the real animated file first — Rule34's sample_url for a
+     gif is a still JPEG, so preferring it meant GIF cards never animated. */
+  const order = [
+    ...(m.gif && m.original ? [m.original] : []),
+    m.thumb, m.file,
+    cleanUrl(p.sample_url), cleanUrl(p.preview_url),
+  ].filter((u,i,a) => u && a.indexOf(u) === i);
   let at = 0;
   const tryNext = () => {
     if (at >= order.length) { img.style.opacity = '1'; el.classList.add('broken'); return; }
@@ -1967,6 +1988,77 @@ function makeSlide(k) {
   sd.dataset.released = '1';
   return sd;
 }
+/* ── REEL ZOOM ────────────────────────────────────────────────────────
+   Panzoom per still slide (images + GIFs). One instance per mounted
+   slide, destroyed on release, so navigation never accumulates handles.
+   While at 1× the element keeps touch-action:pan-y so vertical swipes
+   still navigate; only when zoomed does it switch to 'none' so the
+   gesture pans instead of scrolling. */
+const reelPz = () => { const sd = reelVp.querySelector('.reel-slide.current'); return (sd && sd._pz) || null; };
+function syncReelZoomUI() {
+  const pz = reelPz();
+  $('reelZoomBar').hidden = !pz;
+  if (pz) $('reelZoomLvl').textContent = Math.round(pz.getScale() * 100) + '%';
+}
+function attachReelZoom(sd, media) {
+  let pz = null;
+  const sync = () => {
+    if (!sd._pz) return;
+    const z = sd._pz.getScale();
+    media.style.touchAction = z > 1.01 ? 'none' : 'pan-y';
+    sd.classList.toggle('zoomed', z > 1.01);
+    if (sd.classList.contains('current')) $('reelZoomLvl').textContent = Math.round(z * 100) + '%';
+  };
+  if (typeof Panzoom === 'function') {
+    try {
+      pz = Panzoom(media, {
+        maxScale: 6, minScale: 1, step: .5, canvas: false,
+        panOnlyWhenZoomed: true, contain: 'outside',
+        /* keep pan-y so the reel stays swipeable until the user zooms */
+        touchAction: 'pan-y',
+      });
+      media.addEventListener('panzoomzoom', sync);
+      sd._pz = pz;
+    } catch (err) { console.warn('[r34] reel zoom unavailable:', err); pz = null; }
+  }
+  /* double click / double tap toggles between fit and 2.5×.
+     Browsers fire `dblclick` for a double-tap while our own tap detector
+     also runs, so a time guard keeps one gesture from toggling twice. */
+  let lastToggleAt = 0;
+  const toggleZoom = () => {
+    const now = Date.now();
+    if (now - lastToggleAt < 400) return;
+    lastToggleAt = now;
+    const p = sd._pz;
+    if (!p) return;
+    if (p.getScale() > 1.01) p.reset({ animate: !reduceMotion });
+    else p.zoom(2.5, { animate: !reduceMotion });
+  };
+  media.addEventListener('dblclick', toggleZoom);
+  /* Touch double-tap. Swipes must never count as a tap, so movement is
+     tracked and only still touches qualify. */
+  let lastTap = 0, lx = 0, ly = 0, movedFar = false;
+  const trackStart = e => { movedFar = false; lx = e.touches[0].clientX; ly = e.touches[0].clientY; };
+  const trackMove = e => {
+    const t = e.touches[0];
+    if (!t || Math.abs(t.clientX - lx) > 12 || Math.abs(t.clientY - ly) > 12) movedFar = true;
+  };
+  media.addEventListener('touchstart', trackStart, { passive: true });
+  media.addEventListener('touchmove', trackMove, { passive: true });
+  media.addEventListener('touchend', e => {
+    const t = e.changedTouches && e.changedTouches[0];
+    if (movedFar || !t) { lastTap = 0; return; }   /* a swipe, not a tap */
+    const now = Date.now();
+    if (now - lastTap < 320 && Math.abs(t.clientX - lx) < 24 && Math.abs(t.clientY - ly) < 24) toggleZoom();
+    lastTap = now;
+  });
+  sync();
+}
+function destroyReelZoom(sd) {
+  if (!sd || !sd._pz) return;
+  try { sd._pz.destroy(); } catch {}
+  sd._pz = null;
+}
 function mountSlide(k) {
   const sd = reelVp.querySelector('.reel-slide[data-i="' + k + '"]');
   if (!sd || sd.dataset.released !== '1' || !S.posts[k]) return;
@@ -2013,7 +2105,8 @@ function mountSlide(k) {
       if (media.paused) media.play().catch(() => {}); else media.pause();
       flash();
     });
-    const state = document.createElement('div');
+    /* Assigns the function-scoped `state` declared above — not a new const. */
+    state = document.createElement('div');
     state.className = 'reel-state';
     const stateIco = document.createElement('span');
     stateIco.className = 'reel-state-ico';
@@ -2037,10 +2130,14 @@ function mountSlide(k) {
     media.className = 'reel-media';
     media.alt = ''; media.loading = 'lazy'; media.decoding = 'async';
     media.referrerPolicy = 'strict-origin-when-cross-origin';
-    media.src = m.thumb || m.file;
+    /* Animated GIF in reel mode too — not the still JPEG sample. */
+    media.src = m.original || m.file || m.thumb;
   }
   sd.insertBefore(media, sd.firstChild);
   if (state) sd.appendChild(state);
+  /* Panzoom only works on DOM-attached elements, so zoom is wired here —
+     after insertion — and only for stills. */
+  if (media.tagName === 'IMG') attachReelZoom(sd, media);
   sd.dataset.released = '0';
 }
 function releaseSlide(k) {
@@ -2055,6 +2152,8 @@ function releaseSlide(k) {
   if (meta) meta.remove();
   const state = sd.querySelector('.reel-state');
   if (state) state.remove();
+  destroyReelZoom(sd);
+  sd.classList.remove('zoomed');
   sd.dataset.released = '1';
 }
 function ensureRange(a, b) {
@@ -2085,6 +2184,7 @@ function setActive(k, force) {
   $('reelCount').textContent = (k + 1) + ' / ' + S.posts.length;
   $('reelPrev').disabled = k <= 0;
   $('reelNext').disabled = k >= S.posts.length - 1;
+  syncReelZoomUI();
   if (k >= S.posts.length - 2 && S.hasMore) loadMore();
 }
 function onPostsAdded() {
@@ -2129,6 +2229,7 @@ function closeReel() {
   reelVp.replaceChildren();
   R.i = -1;
   clearTimeout(R.lockT); R.locked = false;
+  $('reelZoomBar').hidden = true;
   reelEl.hidden = true;
   syncBodyLock();
   if (S.lastFocus && S.lastFocus.isConnected) S.lastFocus.focus();
@@ -2141,6 +2242,9 @@ function setMute(m) {
   $('reelMute').dataset.tip = m ? 'Unmute  M' : 'Mute  M';
 }
 $('reelMute').onclick = () => setMute(!R.muted);
+/* Reel zoom — one handler each, bound once at init. */
+$('reelZoomIn').onclick = () => { const p = reelPz(); if (p) p.zoomIn({ animate: !reduceMotion }); };
+$('reelZoomOut').onclick = () => { const p = reelPz(); if (p) p.zoomOut({ animate: !reduceMotion }); };
 $('reelInfo').onclick = () => openInfo(S.posts[R.i]);
 $('reelClose').onclick = closeReel;
 $('reelPrev').onclick = () => goReel(-1);
@@ -2233,6 +2337,21 @@ function reelKey(k, e) {
       break;
     }
     case 'm': e.preventDefault(); setMute(!R.muted); break;
+    case '+': case '=': {
+      const p = reelPz();
+      if (p) { e.preventDefault(); p.zoomIn({ animate: !reduceMotion }); }
+      break;
+    }
+    case '-': {
+      const p = reelPz();
+      if (p) { e.preventDefault(); p.zoomOut({ animate: !reduceMotion }); }
+      break;
+    }
+    case '0': {
+      const p = reelPz();
+      if (p) { e.preventDefault(); p.reset({ animate: !reduceMotion }); }
+      break;
+    }
   }
 }
 document.addEventListener('keydown', e => {
