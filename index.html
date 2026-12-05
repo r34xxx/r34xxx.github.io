@@ -795,7 +795,6 @@ const AUTO      = 'https://api.rule34.xxx/autocomplete.php';
 const API_KEY   = '0fbe845fa16d24529e2279116af9acb2601218f80decc151c3c8abbbf8027ec18b7d8f4642f17ef6777674f5480c49a8dfb3ba8bf7aa98c1f0bab94ee188a0d9';
 const USER_ID   = '5943229';
 const LIMIT     = 10;
-const MAXPAGE   = 200;
 const AI_TAGS   = ['ai','ai_generated','ai_assisted','ai_created'];
 const PLYR_ICON = 'https://cdn.jsdelivr.net/npm/plyr@3.7.8/dist/plyr.svg';
 /* Tiny valid 16x16 mp4 used only by Plyr.cancelRequests() so teardown never
@@ -914,12 +913,12 @@ function mediaOf(p) {
   const gif     = !!(file && isGifUrl(file));
   const cands   = [preview, sample];           /* file_url is never a candidate */
   const still   = u => !!u && !isVideoUrl(u);
-  const static_ = u => still(u) && !isGifUrl(u);
+  const staticImg = u => still(u) && !isGifUrl(u);
   /* Thumbnail: the small static preview, or a genuine sample; only if the API
      gives neither does the card fall back to whatever still it has. */
   let thumb = null;
-  for (const ok of [u => static_(u) && isPreviewUrl(u), u => static_(u) && isSampleUrl(u),
-                    u => static_(u), still]) {
+  for (const ok of [u => staticImg(u) && isPreviewUrl(u), u => staticImg(u) && isSampleUrl(u),
+                    u => staticImg(u), still]) {
     for (const c of cands) if (ok(c)) { thumb = c; break; }
     if (thumb) break;
   }
@@ -933,7 +932,6 @@ function mediaOf(p) {
     file: video || file || thumb,
   };
 }
-const resolveThumb = p => mediaOf(p).thumb;
 
 function toast(msg, type = '', action) {
   const el = document.createElement('div');
@@ -1016,7 +1014,7 @@ const savedSettings = LS.get('settings_ver') === 2 ? LS.get('settings', {}) : {}
 LS.set('settings_ver', 2);
 const S = {
   tags: [], sort: 'score', page: 0, posts: [], seen: new Set(),
-  loading: false, hasMore: false, gen: 0, ctrl: null,
+  loading: false, hasMore: false, gen: 0, ctrl: null, emptyStreak: 0,
   settings: Object.assign({ type:'all', minScore:0, ai:true, card:'m', previews:true }, savedSettings),
   blacklist: LS.get('blacklist', []),
   hist: LS.get('hist', []),
@@ -1222,7 +1220,7 @@ async function loadMore() {
     placeBatch(added);
     hydrateBatch(added);
     S.page++;
-    S.hasMore = raw.length >= LIMIT && S.page < MAXPAGE;
+    S.hasMore = raw.length >= LIMIT;
     /* Nothing survived client-side filtering (blacklist / min score). Retry a
        couple of batches, then declare the feed finished so a fully blocked
        query can never spin on empty pages. */
@@ -2295,12 +2293,28 @@ function destroyReelZoom(sd) {
   try { sd._pz.destroy(); } catch {}
   sd._pz = null;
 }
-/* Media a slide should show for its role. The active slide gets the good file
-   (animated GIF, sampled still); a neighbour only ever gets the small static
-   thumbnail, so previewing the next post costs almost nothing. */
+/* Media a slide paints straight away for its role: the active slide gets the
+   good file (animated GIF, sampled still), a neighbour only ever gets the
+   small static thumbnail so previewing the next post costs almost nothing. */
 function slideWants(m, active) {
   if (active && m.gif && m.original) return m.original;   /* only the active GIF animates */
   return active ? (m.sample || m.thumb) : m.thumb;
+}
+/* The active still also earns its full-resolution file, but off-screen: the
+   sample is on screen first and the original is swapped in only once it is
+   fully decoded, so a full-screen image is sharp on a desktop monitor without
+   ever showing a blank stage. Skipped on Save-Data / 2G and for neighbours. */
+function upgradeReelStill(sd, media, m, shown) {
+  if (!m.original || m.original === shown || slowLink()) return;
+  const probe = new Image();
+  probe.referrerPolicy = 'strict-origin-when-cross-origin';
+  probe.src = m.original;
+  const swap = () => {
+    if (sd.dataset.released !== '0' || media.src !== shown) return;   /* navigated or already swapped */
+    media._full = 1;
+    media.src = m.original;
+  };
+  probe.onload = () => { if (probe.decode) probe.decode().then(swap).catch(swap); else swap(); };
 }
 function mountSlide(k, active) {
   const sd = reelVp.querySelector('.reel-slide[data-i="' + k + '"]');
@@ -2316,7 +2330,12 @@ function mountSlide(k, active) {
        rebuilt. Videos carry their URL in a <source> child, so they are matched
        by element instead of by attribute. */
     if (m.video) { if (active && cur && cur.tagName === 'VIDEO') return; }
-    else if (cur && cur.getAttribute('src') === want) return;
+    else if (cur && cur.getAttribute('src') === want) {
+      /* Same media — but a slide that just became active still earns its
+         full-resolution file, even when its preview already matches. */
+      if (active && !m.gif && cur.tagName === 'IMG' && !cur._full) upgradeReelStill(sd, cur, m, want);
+      return;
+    }
     releaseSlide(k);
   }
   if (!want) { sd.dataset.released = '1'; return; }
@@ -2390,6 +2409,7 @@ function mountSlide(k, active) {
     media.alt = ''; media.loading = 'lazy'; media.decoding = 'async';
     media.referrerPolicy = 'strict-origin-when-cross-origin';
     media.src = want;
+    if (active && !m.gif) upgradeReelStill(sd, media, m, want);
   }
   sd.insertBefore(media, sd.firstChild);
   if (state) sd.appendChild(state);
@@ -2663,14 +2683,10 @@ let feedStarted = false;
 function startFeed() {
   if (feedStarted) return;                 /* exactly once, never twice */
   feedStarted = true;
-  if (S.tags.length) {
-    emptyEl.hidden = true;
-    toolbar.hidden = false;
-    feedfoot.hidden = false;
-    loadMore();
-  } else {
-    resetHome();
-  }
+  /* Both paths go through doSearch(), which is what turns hasMore on — calling
+     loadMore() directly here (as this did before) never fetched anything. */
+  if (S.tags.length) doSearch();
+  else resetHome();
 }
 if (LS.get('ageok', false)) {
   startFeed();                             /* returning visitor: start now */
