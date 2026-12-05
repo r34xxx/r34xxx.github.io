@@ -14,8 +14,7 @@
 <link rel="preconnect" href="https://api-cdn.rule34.xxx" crossorigin>
 <link rel="preconnect" href="https://api-cdn-mp4.rule34.xxx" crossorigin>
 <link rel="dns-prefetch" href="https://api-cdn-mp4.rule34.xxx">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/plyr@3.7.8/dist/plyr.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* ═══════════════════════════════════════════════════════════════════════
    r34 viewer — cinematic dark interface
@@ -41,7 +40,7 @@
   --ease:cubic-bezier(.2,.7,.2,1); --dur:180ms;
   --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
   --display:'Sora',var(--sans);
-  --mono:'JetBrains Mono',ui-monospace,monospace;
+  --mono:ui-monospace,'SFMono-Regular','Cascadia Mono',Consolas,'Liberation Mono',monospace;
   --cardw:230px;
 }
 html{scroll-behavior:smooth;overflow-x:clip}
@@ -513,6 +512,34 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
   .viewer-stage{padding:52px 4px 64px}
   .to-top{right:10px}
 }
+/* ── 12 · LOW-POWER RENDERING PROFILE ──────────────────────────────────
+   Phones and weak GPUs keep the same dark identity, the same glass controls
+   and the same red accents — but every effect that is repainted per card or
+   per scroll frame is replaced by a flat equivalent:
+   · per-card backdrop blur and layered card shadows go away entirely
+   · fixed chrome (header, dock, reel overlays) keeps a smaller blur radius
+   · the skeleton shimmer stops animating; a static gradient still reads as
+     "loading"
+   Desktop rules above are untouched, so a mouse-driven session keeps the
+   richness it had. */
+@media (max-width:620px),(pointer:coarse){
+  /* Cards are the most repeated element on screen: no blur, one shadow. */
+  .badge,.card-info{background:rgba(5,7,11,.82);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .card{box-shadow:0 1px 0 rgba(255,255,255,.04) inset;transition:border-color var(--dur)}
+  .card.skel .thumb::after{animation:none;background:linear-gradient(100deg,transparent,rgba(255,255,255,.05),transparent)}
+  /* Fixed chrome: keep the glass feel, halve the blur work. */
+  .topbar{-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%)}
+  .dock,.to-top,.viewer-dock,.reel-count,.reel-close,.reel-fab,.reel-zoombar{
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .dock,.to-top,.viewer-dock,.reel-count,.reel-close,.reel-fab,.reel-zoombar{box-shadow:0 8px 22px rgba(0,0,0,.5)}
+  /* Overlays that sit on top of media: flat dark, no blur of the video. */
+  .reel-state-ico,.reel-chip{background:rgba(5,7,10,.86);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .reel-state-ico{box-shadow:0 8px 20px rgba(0,0,0,.5)}
+  .viewer{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  .plyr{box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  /* Touch has no hover state: drop the transitions that only existed for it. */
+  .card,.dock-btn,.icon-btn,.stage-nav,.to-top,.reel-fab,.reel-close{transition-duration:0ms}
+}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
@@ -757,8 +784,6 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
 
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/plyr@3.7.8/dist/plyr.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.6.2/dist/panzoom.min.js"></script>
 <script>
 'use strict';
 
@@ -769,7 +794,7 @@ const API       = 'https://api.rule34.xxx/index.php';
 const AUTO      = 'https://api.rule34.xxx/autocomplete.php';
 const API_KEY   = '0fbe845fa16d24529e2279116af9acb2601218f80decc151c3c8abbbf8027ec18b7d8f4642f17ef6777674f5480c49a8dfb3ba8bf7aa98c1f0bab94ee188a0d9';
 const USER_ID   = '5943229';
-const LIMIT     = 30;
+const LIMIT     = 10;
 const MAXPAGE   = 200;
 const AI_TAGS   = ['ai','ai_generated','ai_assisted','ai_created'];
 const PLYR_ICON = 'https://cdn.jsdelivr.net/npm/plyr@3.7.8/dist/plyr.svg';
@@ -859,28 +884,55 @@ const cleanUrl = u => {
 const mimeOf = u => /\.webm(\?|#|$)/i.test(u) ? 'video/webm' : /\.ogv|\.ogg/i.test(u) ? 'video/ogg' : 'video/mp4';
 
 /**
- * Rule34 posts expose three media fields. For video posts sample_url and
- * preview_url are JPEG stills, not smaller videos, so a video must only come
- * from file_url. A thumbnail must never be a .mp4 (broken <img src>).
+ * Rule34 posts expose three media fields that are NOT interchangeable:
+ *   preview_url  small still  -> gallery thumbnail
+ *   sample_url   larger still -> quality upgrade for visible cards / viewer
+ *   file_url     original     -> download, "open", lightbox, active Reel slide
+ * For video posts sample_url and preview_url are JPEG stills, not smaller
+ * videos, so a video must only come from file_url, and a thumbnail must never
+ * be a .mp4 or .webm (that would break an <img src>).
+ *
+ * `original` is deliberately never part of any gallery card chain: a
+ * full-resolution file is never an automatic thumbnail.
  */
+/* Rule34 serves three resized/derived families from distinct paths:
+     /thumbnails/<id>/thumbnail_<hash>.jpg   — preview_url, the small still
+     /samples/<id>/sample_<hash>.jpg         — sample_url, a real resized sample
+     /images/<id>/<hash>.<ext>               — file_url, the original
+   When no resized sample exists the API points sample_url straight at the
+   file in /images/, and for GIFs it often points it at the animated file, so a
+   URL is only treated as a "sample" when it really lives under /samples/. */
+const isPreviewUrl = u => /\/thumbnails\//.test(u);
+const isSampleUrl  = u => /\/samples\//.test(u);
 function mediaOf(p) {
-  if (!p) return { file:null, thumb:null, video:null, original:null, gif:false };
+  const none = { file:null, thumb:null, sample:null, original:null, video:null, gif:false };
+  if (!p) return none;
   const file    = cleanUrl(p.file_url);
   const sample  = cleanUrl(p.sample_url);
   const preview = cleanUrl(p.preview_url);
   const video   = isVideoUrl(file) ? file : null;
   const gif     = !!(file && isGifUrl(file));
-  const thumbCandidates = video ? [preview, sample] : [sample, preview, file];
+  const cands   = [preview, sample];           /* file_url is never a candidate */
+  const still   = u => !!u && !isVideoUrl(u);
+  const static_ = u => still(u) && !isGifUrl(u);
+  /* Thumbnail: the small static preview, or a genuine sample; only if the API
+     gives neither does the card fall back to whatever still it has. */
   let thumb = null;
-  for (const c of thumbCandidates) if (c && !isVideoUrl(c)) { thumb = c; break; }
-  const still = file && !video && !isVideoUrl(file) ? file : null;
+  for (const ok of [u => static_(u) && isPreviewUrl(u), u => static_(u) && isSampleUrl(u),
+                    u => static_(u), still]) {
+    for (const c of cands) if (ok(c)) { thumb = c; break; }
+    if (thumb) break;
+  }
+  /* Upgrade: a real resized sample only — never the animated original, never
+     the same URL twice, never the full file in /images/. */
+  const upgrade = sample && !isVideoUrl(sample) && !isGifUrl(sample) && isSampleUrl(sample) &&
+    sample !== thumb && sample !== file ? sample : null;
   return {
-    video, gif, thumb,
+    video, gif, thumb, sample: upgrade,
     original: file,
-    file: video || still || thumb,
+    file: video || file || thumb,
   };
 }
-const resolveFile  = p => mediaOf(p).file;
 const resolveThumb = p => mediaOf(p).thumb;
 
 function toast(msg, type = '', action) {
@@ -902,6 +954,60 @@ function toast(msg, type = '', action) {
 
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ── device / connection capability hints ───────────────────────────────────
+   All of these are optional in every browser, so every call site has a sane
+   default when nothing is reported. `slowLink` = Save-Data or a 2G-class
+   connection: no sample upgrades, no hover previews, smallest media. */
+const net = () => navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+const saveData = () => { const c = net(); return !!(c && c.saveData); };
+const slowLink = () => {
+  const c = net();
+  if (!c) return false;
+  if (c.saveData) return true;
+  return /^(slow-)?2g$/i.test(c.effectiveType || '');
+};
+const weakDevice = () =>
+  reduceMotion ||
+  (navigator.deviceMemory != null && navigator.deviceMemory <= 2) ||
+  (navigator.hardwareConcurrency != null && navigator.hardwareConcurrency <= 4);
+const finePointer = matchMedia('(hover:hover) and (pointer:fine)').matches;
+
+/* ── on-demand libraries ────────────────────────────────────────────────────
+   Plyr and Panzoom are only needed once the user opens a video or zooms an
+   image. Each is fetched at most once through a shared promise; failures
+   resolve anyway so the app always keeps working with native controls and
+   unzoomed images. */
+let plyrP = null;
+function loadPlyr() {
+  if (plyrP) return plyrP;
+  plyrP = new Promise(resolve => {
+    if (typeof Plyr === 'function') return resolve();
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://cdn.jsdelivr.net/npm/plyr@3.7.8/dist/plyr.css';
+    document.head.appendChild(link);
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/plyr@3.7.8/dist/plyr.min.js';
+    s.onload = () => resolve();
+    s.onerror = () => { console.warn('[r34] Plyr failed to load'); resolve(); };
+    document.head.appendChild(s);
+  });
+  return plyrP;
+}
+let panzoomP = null;
+function loadPanzoom() {
+  if (panzoomP) return panzoomP;
+  panzoomP = new Promise(resolve => {
+    if (typeof Panzoom === 'function') return resolve();
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.6.2/dist/panzoom.min.js';
+    s.onload = () => resolve();
+    s.onerror = () => { console.warn('[r34] Panzoom failed to load'); resolve(); };
+    document.head.appendChild(s);
+  });
+  return panzoomP;
+}
 
 /* ═══════════════════════════════════════════════════════════════════════
    STATE
@@ -1050,7 +1156,7 @@ const emptyEl   = $('empty');
 
 function doSearch() {
   if (S.ctrl) { S.ctrl.abort(); S.ctrl = null; }
-  S.gen++; S.page = 0; S.posts = []; S.seen.clear(); S.hasMore = true;
+  S.gen++; S.page = 0; S.posts = []; S.seen.clear(); S.hasMore = true; S.emptyStreak = 0;
   clearGallery();
   emptyEl.hidden = true;
   toolbar.hidden = false;
@@ -1077,13 +1183,14 @@ async function loadMore() {
   S.loading = true;
   setFootState('load');
 
-  const sk = Array.from({ length: 6 }, () => {
+  const sk = Array.from({ length: 3 }, () => {
     const d = document.createElement('div');
     d.className = 'card skel';
+    d.dataset.ar = '0.8';
     d.innerHTML = '<div class="thumb" style="aspect-ratio:4/5"></div>';
-    placeCard(d);
     return d;
   });
+  placeBatch(sk);
   try {
     const raw = await fetchPage(S.page, ctrl.signal);
     if (gen !== S.gen) { sk.forEach(d => d.remove()); S.loading = false; return; }
@@ -1108,17 +1215,26 @@ async function loadMore() {
     fresh.forEach(p => {
       S.seen.add(p.id);
       S.posts.push(p);
-      const el = cardEl(p);
-      placeCard(el);
-      added.push(el);
+      added.push(cardEl(p));
     });
+    /* Cards are built detached, placed as one batch, then hydrated: the images
+       get their priority from real viewport position instead of creation order. */
+    placeBatch(added);
+    hydrateBatch(added);
     S.page++;
     S.hasMore = raw.length >= LIMIT && S.page < MAXPAGE;
+    /* Nothing survived client-side filtering (blacklist / min score). Retry a
+       couple of batches, then declare the feed finished so a fully blocked
+       query can never spin on empty pages. */
+    if (fresh.length) S.emptyStreak = 0; else S.emptyStreak++;
+    const gaveUp = S.emptyStreak >= 3;
+    if (gaveUp) S.hasMore = false;
     S.loading = false; S.ctrl = null;
     updateToolbar();
     setFootState(S.hasMore ? '' : 'end');
+    if (!S.posts.length && gaveUp) showEmpty();
     if (!reelEl.hidden) onPostsAdded();
-    autofill();
+    requestAnimationFrame(prefetchCheck);
   } catch (e) {
     sk.forEach(d => d.remove());
     S.loading = false;
@@ -1136,25 +1252,39 @@ function updateToolbar() {
 function showEmpty() {
   toolbar.hidden = true; feedfoot.hidden = true; emptyEl.hidden = false;
 }
-function autofill() {
+/* ── automatic loading ───────────────────────────────────────────────────
+   One decision function, three callers, so a finished batch can never chain
+   into the next request on its own:
+   · the sentinel observer, when the footer approaches the viewport
+   · the rAF-throttled scroll listener, for the case where a batch grows the
+     feed while the footer is still inside the prefetch margin
+   · a single check after a batch lands, so a short first page fills the
+     screen instead of leaving a loading gap
+   `autoStreak` bounds unattended chains: three back-to-back automatic batches
+   with no real scrolling in between pause loading until the user scrolls. */
+let autoStreak = 0, lastAutoAt = 0, scT = 0;
+function prefetchCheck() {
   if (!S.hasMore || S.loading || !reelEl.hidden) return;
-  const r = feedfoot.getBoundingClientRect();
-  if (r.top < innerHeight + 400) loadMore();
+  if (feedfoot.getBoundingClientRect().top >= innerHeight + 700) { autoStreak = 0; return; }
+  if (autoStreak >= 3 && Date.now() - lastAutoAt < 1200) return;
+  autoStreak++; lastAutoAt = Date.now();
+  loadMore();
 }
 const sentIO = new IntersectionObserver(entries => {
-  if (entries[0].isIntersecting && S.hasMore && !S.loading && reelEl.hidden) loadMore();
-}, { rootMargin: '800px 0px' });
+  if (entries[0].isIntersecting) prefetchCheck();
+}, { rootMargin: '700px 0px' });
 sentIO.observe(feedfoot);
 addEventListener('scroll', () => {
   $('dockTop').hidden = scrollY < 800;
-  autofill();
+  if (scT) return;
+  scT = requestAnimationFrame(() => { scT = 0; prefetchCheck(); });
 }, { passive: true });
 $('dockTop').onclick = () => scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
 
 /* ═══════════════════════════════════════════════════════════════════════
    MASONRY GALLERY + CARDS
    ═══════════════════════════════════════════════════════════════════════ */
-let mcols = [], colH = [];
+let mcols = [], colH = [], colW = 0;
 function colCount() {
   const w = gallery.clientWidth || innerWidth;
   if (w <= 640) return { s:3, m:2, l:1 }[S.settings.card] || 2;
@@ -1163,35 +1293,47 @@ function colCount() {
 }
 function setupCols() {
   const n = colCount();
-  if (n === mcols.length) return;
+  if (n === mcols.length) { colW = mcols[0].clientWidth || colW || 200; return; }
   const cards = mcols.flatMap(c => [...c.children]);
   gallery.innerHTML = '';
   colH = new Array(n).fill(0);
   mcols = Array.from({ length: n }, () => {
     const c = document.createElement('div'); c.className = 'gcol'; gallery.appendChild(c); return c;
   });
+  colW = mcols[0].clientWidth || 200;   /* all columns share one width */
   cards.forEach(placeCard);
+}
+/* Column heights are tracked analytically, so a whole batch can be assigned
+   before anything is inserted: one measurement per batch, not one per card. */
+function pickCol(el) {
+  let mi = 0;
+  for (let i = 1; i < colH.length; i++) if (colH[i] < colH[mi]) mi = i;
+  colH[mi] += (colW || 200) / Math.max(.6, Math.min(2.2, parseFloat(el.dataset.ar) || .8)) + 13;
+  return mi;
 }
 function placeCard(el) {
   if (!mcols.length) setupCols();
-  let mi = 0;
-  for (let i = 1; i < colH.length; i++) if (colH[i] < colH[mi]) mi = i;
-  mcols[mi].appendChild(el);
-  const cw = mcols[mi].clientWidth || 200;
-  colH[mi] += cw / Math.max(.6, Math.min(2.2, parseFloat(el.dataset.ar) || .8)) + 13;
+  if (!colW) colW = mcols[0].clientWidth || 200;
+  mcols[pickCol(el)].appendChild(el);
+}
+function placeBatch(els) {
+  if (!mcols.length) setupCols();
+  if (!colW) colW = mcols[0].clientWidth || 200;
+  const bins = mcols.map(() => []);
+  for (const el of els) bins[pickCol(el)].push(el);
+  for (let i = 0; i < mcols.length; i++) if (bins[i].length) mcols[i].append(...bins[i]);
 }
 function clearGallery() {
-  gallery.innerHTML = ''; mcols = []; colH = []; setupCols();
+  gallery.innerHTML = ''; mcols = []; colH = []; colW = 0; setupCols();
 }
 let rszT;
 addEventListener('resize', () => { clearTimeout(rszT); rszT = setTimeout(setupCols, 150); });
 
-let loadedCount = 0;
 function cardEl(p) {
   const el = document.createElement('div');
   el.className = 'card';
   const m = mediaOf(p);
-  if (!m.file && !m.thumb) {
+  if (!m.thumb && !m.file) {
     el.innerHTML = '<div class="thumb" style="aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;color:var(--faint)">' + icon('warn',20) + '</div>';
     el.setAttribute('aria-label', 'Unavailable post ' + p.id);
     return el;
@@ -1208,7 +1350,6 @@ function cardEl(p) {
   el.setAttribute('role', 'button');
   el.setAttribute('aria-label', 'Open ' + (isAI ? 'AI ' : '') + type + ' post ' + p.id + ', score ' + (p.score || 0));
 
-  const priority = loadedCount++ < 6 ? 'high' : 'low';
   const typeBadge = type === 'video'
     ? '<span class="badge video">' + icon('play',11) + 'VIDEO</span>'
     : type === 'gif' ? '<span class="badge gif">' + icon('film',11) + 'GIF</span>'
@@ -1217,7 +1358,7 @@ function cardEl(p) {
   const badges = (typeBadge || aiBadge) ? '<div class="badges">' + typeBadge + aiBadge + '</div>' : '';
   el.innerHTML =
     '<div class="thumb" style="aspect-ratio:' + ar + '">' +
-      '<img alt="" loading="lazy" decoding="async" fetchpriority="' + priority + '" width="' + w + '" height="' + h + '">' +
+      '<img alt="" loading="lazy" decoding="async" width="' + w + '" height="' + h + '">' +
       badges +
       '<span class="rating-dot ' + rating + '" title="' + esc(p.rating || '?') + '"></span>' +
       '<button class="card-info" type="button" aria-label="Post details">' + icon('info',13) + '</button>' +
@@ -1225,21 +1366,20 @@ function cardEl(p) {
     '</div>';
   const img = el.querySelector('img');
   img.referrerPolicy = 'strict-origin-when-cross-origin';
-  /* GIF posts: show the real animated file first — Rule34's sample_url for a
-     gif is a still JPEG, so preferring it meant GIF cards never animated. */
-  const order = [
-    ...(m.gif && m.original ? [m.original] : []),
-    m.thumb, m.file,
-    cleanUrl(p.sample_url), cleanUrl(p.preview_url),
-  ].filter((u,i,a) => u && a.indexOf(u) === i);
+  /* Gallery chain: the small still first, the sample as the only upgrade.
+     `original` — the full-resolution file — is deliberately NOT in this list,
+     so a card never downloads it and a failed thumbnail never falls back to
+     it. A GIF card therefore always shows a static frame here. */
+  const chain = [m.thumb, m.sample].filter((u,i,a) => u && !isVideoUrl(u) && a.indexOf(u) === i);
+  el._chain = chain;
   let at = 0;
   const tryNext = () => {
-    if (at >= order.length) { img.style.opacity = '1'; el.classList.add('broken'); return; }
-    img.src = order[at++];
+    at++; img._idx = at;
+    if (at >= chain.length) { img.style.opacity = '1'; el.classList.add('broken'); return; }
+    img.src = chain[at];
   };
-  img.onload = () => { img.classList.add('ok'); dbg.imgs++; };
+  img.onload = () => { img.classList.add('ok'); if (!img._counted) { img._counted = 1; dbg.imgs++; } };
   img.onerror = tryNext;
-  tryNext();
 
   const open = () => openLB(S.posts.indexOf(p));
   el.addEventListener('click', open);
@@ -1256,10 +1396,55 @@ function cardEl(p) {
   return el;
 }
 
+/* ── image hydration ───────────────────────────────────────────────────────
+   Priority is decided by real viewport position, not creation order: the
+   first few cards that are actually on screen get fetchpriority=high, the
+   rest stay lazy + low so the browser schedules the critical requests
+   first. `src` is only assigned here, which is what makes that ordering
+   possible — the request has not started while the card was detached. */
+let highLeft = 0, imgUpIO = null;
+try {
+  imgUpIO = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      imgUpIO.unobserve(e.target);
+      upgradeImg(e.target);
+    }
+  }, { rootMargin: '300px 0px' });
+} catch {}
+/* Sample upgrade: only for cards genuinely approaching the viewport, only
+   when the extra pixels are worth it (not on Save-Data / 2G), never twice. */
+function upgradeImg(img) {
+  if (img._upgraded) return;
+  img._upgraded = 1;
+  const ch = img._chain;
+  if (!ch || ch.length < 2 || img._idx >= ch.length - 1) return;
+  img._idx = ch.length - 1;
+  img.src = ch[img._idx];
+}
+function hydrateCard(el) {
+  const img = el.querySelector('img');
+  if (!img || !el._chain || !el._chain.length) return;
+  img._chain = el._chain; img._idx = 0;
+  const r = el.getBoundingClientRect();
+  const near = r.top < innerHeight + 200;
+  img.loading = near ? 'eager' : 'lazy';
+  const high = near && highLeft > 0;
+  img.setAttribute('fetchpriority', high ? 'high' : 'low');
+  if (high) highLeft--;
+  img.src = el._chain[0];
+  /* Upgrade only when the extra pixels are worth their bytes: never on a
+     Save-Data / 2G connection, never for the small card size. */
+  if (imgUpIO && !slowLink() && S.settings.card !== 's') imgUpIO.observe(img);
+}
+function hydrateBatch(els) {
+  highLeft = 4;
+  for (const el of els) hydrateCard(el);
+}
+
 /* Hover preview — intent-delayed, metadata-only, at most one stream */
 let previewVid = null, prevTimer = null;
-const canHover = matchMedia('(hover:hover) and (pointer:fine)').matches;
-const saveData = () => { const c = navigator.connection; return !!(c && (c.saveData || /(^|-)2g/.test(c.effectiveType || ''))); };
+const canHover = finePointer;
 function killPreview() {
   clearTimeout(prevTimer); prevTimer = null;
   const v = previewVid; previewVid = null;
@@ -1270,12 +1455,14 @@ function killPreview() {
 function attachPreview(el, file) {
   if (!canHover) return;
   const start = () => {
-    if (!S.settings.previews || !$('lb').hidden || !$('reel').hidden || saveData() || document.hidden) return;
+    if (!S.settings.previews || !$('lb').hidden || !$('reel').hidden || slowLink() || document.hidden) return;
     killPreview();
     const box = el.querySelector('.thumb');
     if (!box) return;
     const v = document.createElement('video');
-    v.src = file; v.muted = true; v.playsInline = true; v.preload = 'metadata';
+    v.src = file; v.muted = true; v.playsInline = true;
+    /* Only metadata is needed, and on a weak connection even that is skipped. */
+    v.preload = weakDevice() ? 'none' : 'metadata';
     v.setAttribute('aria-hidden','true');
     v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;pointer-events:none';
     box.appendChild(v);
@@ -1619,13 +1806,28 @@ function trapFocus(e) {
    ═══════════════════════════════════════════════════════════════════════ */
 const lbEl = $('lb'), lbStage = $('lbStage');
 const zoomEls = [$('zoomCtl'),$('zoomSep'),$('zOut'),$('zLvl'),$('zIn'),$('zRst')];
+/* Bumped on every render so async library loads and image probes from an
+   older post can never paint over the one the user is looking at now. */
+let lbRun = 0;
+/* Full media teardown: a video element owns its <source> children, so clearing
+   only `src` leaves the URL attached and the request alive. Pause, drop both
+   attributes and the children, then let the element reset to the network-empty
+   state before it is discarded. */
+function killVideo(v) {
+  if (!v) return;
+  try {
+    v.pause();
+    for (const s of [...v.querySelectorAll('source')]) { s.removeAttribute('src'); s.src = ''; s.remove(); }
+    v.removeAttribute('src'); v.removeAttribute('poster');
+    v.src = ''; v.load();          /* resets the resource selection, aborts the fetch */
+  } catch {}
+}
 function destroyMedia() {
   const L = S.lb;
   killPreview();
   if (L.plyr) { try { L.plyr.destroy(); } catch {} L.plyr = null; }
   L.video = null;
-  const v = lbStage.querySelector('video');
-  if (v) { try { v.pause(); v.removeAttribute('src'); v.src = ''; v.load(); } catch {} }
+  killVideo(lbStage.querySelector('video'));
   if (L.pz) { try { L.pz.destroy(); } catch {} L.pz = null; }
   if (L.wheelFn) { lbStage.removeEventListener('wheel', L.wheelFn); L.wheelFn = null; }
   lbStage.replaceChildren();
@@ -1784,6 +1986,7 @@ function viewerError(title, url, id) {
 }
 function renderLB() {
   destroyMedia();
+  const run = ++lbRun;
   const p = S.posts[S.lb.i];
   if (!p) return;
   const m = mediaOf(p);
@@ -1819,89 +2022,96 @@ function renderLB() {
     return;
   }
 
-  /* ── VIDEO ── one stream, Plyr owns playback, no duplicate play() ── */
+  /* ── VIDEO ── one stream, one playback start, Plyr fetched on demand ── */
   if (m.video) {
     const wrap = document.createElement('div');
     wrap.className = 'vwrap';
     const v = document.createElement('video');
     v.playsInline = true;
-    /* Start with no network activity: Plyr's setup re-parents the element and
-       a live preload makes Chromium restart the fetch (two full range GETs).
-       Playback below starts exactly one stream. */
+    /* No network activity until playback: preload='none' keeps the element
+       quiet while Plyr downloads, so exactly one stream request is made. */
     v.preload = 'none';
     v.muted = true;
     v.setAttribute('muted','');
+    v.controls = true;                 /* native controls while Plyr loads */
     v.width = p.width || 1280; v.height = p.height || 720;
     /* Plyr reads data-poster without downloading a second poster image */
     if (m.thumb) v.setAttribute('data-poster', m.thumb);
     const src = document.createElement('source');
     src.src = m.video; src.type = mimeOf(m.video);
     v.appendChild(src);
-    /* A parent is required by Plyr's wrap(), but this holder stays detached
-       from the document until the player is fully built. */
-    const holder = document.createElement('div');
-    holder.appendChild(v);
+    wrap.appendChild(v);
+    lbStage.appendChild(wrap);
 
     killPreview();                     /* release the hover stream before playback */
 
     S.lb.video = v;
-    v.addEventListener('error', () => viewerError('Video could not be loaded', m.video, p.id));
+    v.addEventListener('error', () => { if (run === lbRun) viewerError('Video could not be loaded', m.video, p.id); });
 
-    /* Keep the video DETACHED from the document while Plyr builds its wrapper.
-       Plyr re-parents the media element; if it is already in the document the
-       browser aborts and restarts the load, producing a second bytes=0- fetch
-       and audible buffering. Attaching afterwards yields a single stream. */
-    try {
-    S.lb.plyr = new Plyr(v, {
-      controls: matchMedia('(hover:none),(max-width:640px)').matches
-        ? ['play-large','play','progress','current-time','mute','settings','fullscreen']
-        : ['play-large','play','progress','current-time','mute','volume','settings','fullscreen'],
-      settings: ['speed','loop'],
-      seekTime: 5,
-      invertTime: true,
-      autoplay: false,          /* a single explicit play() below starts the stream */
-      muted: true,
-      playsinline: true,
-      clickToPlay: true,
-      disableContextMenu: false,
-      storage: { enabled:false },
-      keyboard: { focused:false, global:false },   /* central shortcut system owns keys */
-      tooltips: { controls:true, seek:true },
-      iconUrl: PLYR_ICON,
-      blankVideo: BLANK_VIDEO,
-    });
-    } catch (err) {
-      console.warn('[r34] Plyr unavailable, using native controls:', err);
-      S.lb.plyr = null;
-    }
-    if (S.lb.plyr) {
-      /* Never force-unmute a video that started without a user gesture:
-         Chromium treats that as blocked autoplay and PAUSES the element.
-         Attempt sound only while transient activation is still valid, then
-         resume playback if the unmute was allowed. The mute control is always
-         available, including on touch layouts. */
-      S.lb.plyr.once('canplay', () => {
+    let started = false;
+    const start = () => {
+      if (started || run !== lbRun || lbEl.hidden) return;
+      started = true;
+      v.preload = 'auto';              /* exactly one stream starts here */
+      v.play().catch(() => {});
+      dbg.vids++;
+    };
+    /* One playback path for both outcomes: if Plyr is unavailable (or fails to
+       load) the native controls keep working and `start()` still runs. */
+    loadPlyr().then(() => {
+      if (run !== lbRun || lbEl.hidden) return;
+      if (typeof Plyr === 'function') {
         try {
-          if (!navigator.userActivation || navigator.userActivation.isActive) {
-            S.lb.plyr.muted = false;
-            v.play().catch(() => { S.lb.plyr.muted = true; });
-          }
-        } catch { try { S.lb.plyr.muted = true; } catch {} }
-      });
-      wrap.appendChild(S.lb.plyr.elements.container || v);
-    } else {
-      v.controls = true;
-      wrap.appendChild(v);
-    }
-    lbStage.appendChild(wrap);
-    /* Exactly one playback start; preload hint is set only now, after setup. */
-    v.preload = 'auto';
-    v.play().catch(() => {});
-    dbg.vids++;
+          S.lb.plyr = new Plyr(v, {
+            controls: matchMedia('(hover:none),(max-width:640px)').matches
+              ? ['play-large','play','progress','current-time','mute','settings','fullscreen']
+              : ['play-large','play','progress','current-time','mute','volume','settings','fullscreen'],
+            settings: ['speed','loop'],
+            seekTime: 5,
+            invertTime: true,
+            autoplay: false,          /* the single explicit play() below starts the stream */
+            muted: true,
+            playsinline: true,
+            clickToPlay: true,
+            disableContextMenu: false,
+            storage: { enabled:false },
+            keyboard: { focused:false, global:false },   /* central shortcut system owns keys */
+            tooltips: { controls:true, seek:true },
+            iconUrl: PLYR_ICON,
+            blankVideo: BLANK_VIDEO,
+          });
+        } catch (err) {
+          console.warn('[r34] Plyr unavailable, using native controls:', err);
+          S.lb.plyr = null;
+        }
+      }
+      if (S.lb.plyr) {
+        /* Never force-unmute a video that started without a user gesture:
+           Chromium treats that as blocked autoplay and PAUSES the element.
+           Attempt sound only while transient activation is still valid, then
+           resume playback if the unmute was allowed. */
+        S.lb.plyr.once('canplay', () => {
+          try {
+            if (!navigator.userActivation || navigator.userActivation.isActive) {
+              S.lb.plyr.muted = false;
+              if (v.paused) v.play().catch(() => { try { S.lb.plyr.muted = true; } catch {} });
+            }
+          } catch { try { S.lb.plyr.muted = true; } catch {} }
+        });
+        v.controls = false;            /* Plyr draws its own */
+        wrap.replaceChildren(S.lb.plyr.elements.container || v);
+      }
+      start();
+    });
     return;
   }
 
-  /* ── IMAGE / GIF ── progressive: still first, then original ── */
+  /* ── IMAGE / GIF ── genuinely progressive ────────────────────────────────
+     The small still is painted straight away (the card usually already has it
+     decoded), then the sample and finally the original are fetched off-screen
+     and swapped in only after they are fully decoded. A stale render can
+     never overwrite a newer one, and a failed stage leaves the last good
+     image on screen. */
   const img = document.createElement('img');
   img.alt = ''; img.draggable = false;
   img.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -1910,24 +2120,43 @@ function renderLB() {
   spin.className = 'spin';
   spin.style.cssText = 'position:absolute';
   lbStage.replaceChildren(spin, img);
+  const live = () => run === lbRun && !lbEl.hidden && img.isConnected;
 
-  let settled = false;
-  const chain = [m.thumb, m.file, cleanUrl(p.sample_url), cleanUrl(p.preview_url)]
-    .filter((u,i,a) => u && a.indexOf(u) === i && !isVideoUrl(u));
-  let at = 0;
-  const loadNext = () => {
-    if (at >= chain.length) { spin.remove(); viewerError('Image could not be loaded', openUrl, p.id); return; }
-    img.src = chain[at++];
+  const stages = [m.thumb, m.sample, m.original]
+    .filter((u,i,a) => u && !isVideoUrl(u) && a.indexOf(u) === i);
+  let si = 0;
+  const paint = () => { spin.remove(); img.classList.add('shown'); };
+  img.onerror = () => {
+    if (!live()) return;
+    if (si + 1 < stages.length) { si++; img.src = stages[si]; return; }
+    spin.remove();
+    viewerError('Image could not be loaded', openUrl, p.id);
   };
-  img.onload = () => {
-    if (!settled && chain.length > 1 && at < chain.length && m.file && img.src !== m.file) { loadNext(); return; }
-    settled = true; spin.remove(); img.classList.add('shown'); dbg.imgs++;
-  };
-  img.onerror = () => { if (!settled) loadNext(); };
-  loadNext();
+  if (!stages.length) { spin.remove(); viewerError('Image could not be loaded', openUrl, p.id); }
+  else { img.src = stages[si]; dbg.imgs++; paint(); }
 
-  try {
-    if (typeof Panzoom === 'function') {
+  (async () => {
+    for (let i = si + 1; i < stages.length; i++) {
+      const probe = new Image();
+      probe.referrerPolicy = 'strict-origin-when-cross-origin';
+      probe.src = stages[i];
+      await new Promise(res => { probe.onload = res; probe.onerror = res; });
+      if (!live()) return;                       /* the user moved on */
+      if (!probe.complete || probe.naturalWidth === 0) continue;   /* keep the previous stage */
+      try { await probe.decode(); } catch {}
+      if (!live()) return;
+      img.src = stages[i];
+      si = i;
+      dbg.imgs++;
+      if (S.lb.pz && S.lb.pz.getScale() > 1.01) S.lb.pz.reset({ animate: !reduceMotion });
+    }
+  })();
+
+  /* Zoom is optional: Panzoom is fetched on first use, and if it never
+     arrives the viewer still shows the image with no zoom controls. */
+  loadPanzoom().then(() => {
+    if (!live() || typeof Panzoom !== 'function') return;
+    try {
       zoomEls.forEach(el => el.hidden = false);
       const pz = S.lb.pz = Panzoom(img, { maxScale:8, minScale:.2, step:.25, canvas:true });
       const wl = e => { e.preventDefault(); pz.zoomWithWheel(e); };
@@ -1940,10 +2169,10 @@ function renderLB() {
       img.addEventListener('dblclick', () => {
         pz.getScale() > 1.01 ? pz.reset() : pz.zoom(2.5, { animate: !reduceMotion });
       });
+    } catch (err) {
+      console.warn('[r34] zoom unavailable:', err);
     }
-  } catch (err) {
-    console.warn('[r34] zoom unavailable:', err);
-  }
+  });
 }
 
 /* Lightbox buttons + gestures */
@@ -2000,7 +2229,7 @@ function syncReelZoomUI() {
   $('reelZoomBar').hidden = !pz;
   if (pz) $('reelZoomLvl').textContent = Math.round(pz.getScale() * 100) + '%';
 }
-function attachReelZoom(sd, media) {
+function attachReelZoom(sd, media, original) {
   let pz = null;
   const sync = () => {
     if (!sd._pz) return;
@@ -2008,19 +2237,9 @@ function attachReelZoom(sd, media) {
     media.style.touchAction = z > 1.01 ? 'none' : 'pan-y';
     sd.classList.toggle('zoomed', z > 1.01);
     if (sd.classList.contains('current')) $('reelZoomLvl').textContent = Math.round(z * 100) + '%';
+    /* Only a genuinely zoomed still earns the full-resolution file. */
+    if (original && z >= 2.01 && media.src !== original) { media._full = 1; media.src = original; }
   };
-  if (typeof Panzoom === 'function') {
-    try {
-      pz = Panzoom(media, {
-        maxScale: 6, minScale: 1, step: .5, canvas: false,
-        panOnlyWhenZoomed: true, contain: 'outside',
-        /* keep pan-y so the reel stays swipeable until the user zooms */
-        touchAction: 'pan-y',
-      });
-      media.addEventListener('panzoomzoom', sync);
-      sd._pz = pz;
-    } catch (err) { console.warn('[r34] reel zoom unavailable:', err); pz = null; }
-  }
   /* double click / double tap toggles between fit and 2.5×.
      Browsers fire `dblclick` for a double-tap while our own tap detector
      also runs, so a time guard keeps one gesture from toggling twice. */
@@ -2052,6 +2271,23 @@ function attachReelZoom(sd, media) {
     if (now - lastTap < 320 && Math.abs(t.clientX - lx) < 24 && Math.abs(t.clientY - ly) < 24) toggleZoom();
     lastTap = now;
   });
+  /* Panzoom is fetched on demand; if it never arrives the slide simply has
+     no zoom instead of breaking the reel. */
+  loadPanzoom().then(() => {
+    if (sd.dataset.released !== '0' || !sd.isConnected) return;   /* released while loading */
+    if (typeof Panzoom !== 'function') return;
+    try {
+      pz = Panzoom(media, {
+        maxScale: 6, minScale: 1, step: .5, canvas: false,
+        panOnlyWhenZoomed: true, contain: 'outside',
+        /* keep pan-y so the reel stays swipeable until the user zooms */
+        touchAction: 'pan-y',
+      });
+      media.addEventListener('panzoomzoom', sync);
+      sd._pz = pz;
+      if (sd.classList.contains('current')) syncReelZoomUI();
+    } catch (err) { console.warn('[r34] reel zoom unavailable:', err); pz = null; }
+  });
   sync();
 }
 function destroyReelZoom(sd) {
@@ -2059,10 +2295,31 @@ function destroyReelZoom(sd) {
   try { sd._pz.destroy(); } catch {}
   sd._pz = null;
 }
-function mountSlide(k) {
+/* Media a slide should show for its role. The active slide gets the good file
+   (animated GIF, sampled still); a neighbour only ever gets the small static
+   thumbnail, so previewing the next post costs almost nothing. */
+function slideWants(m, active) {
+  if (active && m.gif && m.original) return m.original;   /* only the active GIF animates */
+  return active ? (m.sample || m.thumb) : m.thumb;
+}
+function mountSlide(k, active) {
   const sd = reelVp.querySelector('.reel-slide[data-i="' + k + '"]');
-  if (!sd || sd.dataset.released !== '1' || !S.posts[k]) return;
+  if (!sd || !S.posts[k]) return;
   const m = mediaOf(S.posts[k]);
+  const want = slideWants(m, active);
+  /* A mounted slide whose media no longer matches its role is released and
+     rebuilt: this is what downgrades an ex-active slide back to a thumbnail
+     and upgrades a neighbour that just became active. */
+  const cur = sd.querySelector('.reel-media');
+  if (sd.dataset.released === '0') {
+    /* A mounted slide whose media no longer matches its role is released and
+       rebuilt. Videos carry their URL in a <source> child, so they are matched
+       by element instead of by attribute. */
+    if (m.video) { if (active && cur && cur.tagName === 'VIDEO') return; }
+    else if (cur && cur.getAttribute('src') === want) return;
+    releaseSlide(k);
+  }
+  if (!want) { sd.dataset.released = '1'; return; }
   const old = sd.querySelector('.reel-media');
   if (old) old.remove();
   const oldState = sd.querySelector('.reel-state');
@@ -2095,7 +2352,9 @@ function mountSlide(k) {
     media = document.createElement('video');
     media.className = 'reel-media';
     media.playsInline = true; media.loop = true; media.muted = R.muted;
-    media.preload = 'metadata';
+    /* A poster thumbnail means the slide is never a black rectangle while the
+       video buffers; Save-Data keeps even metadata off the network. */
+    media.preload = slowLink() ? 'none' : 'metadata';
     if (m.thumb) media.setAttribute('poster', m.thumb);
     const src = document.createElement('source');
     src.src = m.video; src.type = mimeOf(m.video);
@@ -2130,24 +2389,25 @@ function mountSlide(k) {
     media.className = 'reel-media';
     media.alt = ''; media.loading = 'lazy'; media.decoding = 'async';
     media.referrerPolicy = 'strict-origin-when-cross-origin';
-    /* Animated GIF in reel mode too — not the still JPEG sample. */
-    media.src = m.original || m.file || m.thumb;
+    media.src = want;
   }
   sd.insertBefore(media, sd.firstChild);
   if (state) sd.appendChild(state);
   /* Panzoom only works on DOM-attached elements, so zoom is wired here —
      after insertion — and only for stills. */
-  if (media.tagName === 'IMG') attachReelZoom(sd, media);
+  if (media.tagName === 'IMG') attachReelZoom(sd, media, m.original);
   sd.dataset.released = '0';
 }
 function releaseSlide(k) {
   const sd = reelVp.querySelector('.reel-slide[data-i="' + k + '"]');
   if (!sd || sd.dataset.released === '1') return;
   const media = sd.querySelector('.reel-media');
-  if (media && media.tagName === 'VIDEO') {
-    try { media.pause(); media.removeAttribute('src'); media.src = ''; media.load(); } catch {}
+  if (media) {
+    if (media.tagName === 'VIDEO') killVideo(media);
+    /* Dropping src releases the decoded bitmap and any in-flight request. */
+    media.removeAttribute('src'); media.src = '';
+    media.remove();
   }
-  if (media) media.remove();
   const meta = sd.querySelector('.reel-meta');
   if (meta) meta.remove();
   const state = sd.querySelector('.reel-state');
@@ -2170,12 +2430,12 @@ function setActive(k, force) {
   for (const sd of reelVp.children) {
     const j = +sd.dataset.i;
     const active = j === k;
+    /* Only the active slide and its two neighbours are ever mounted, so a reel
+       opened deep in the feed stays cheap. Adjacent videos wait their turn. */
+    if (active || (Math.abs(j - k) === 1 && S.posts[j] && !mediaOf(S.posts[j]).video)) mountSlide(j, active);
+    else releaseSlide(j);
     sd.classList.toggle('current', active);
     sd.setAttribute('aria-hidden', String(!active));
-    /* Only the active video is ever created. Adjacent stills are cheap to
-       preload; adjacent videos are mounted when they become active. */
-    if (active || (Math.abs(j - k) === 1 && S.posts[j] && !mediaOf(S.posts[j]).video)) mountSlide(j);
-    else releaseSlide(j);
     const v = sd.querySelector('video');
     if (v && !active) { try { v.pause(); } catch {} }
   }
@@ -2392,31 +2652,41 @@ $('dockFilters').onclick = () => toggleFilters();
 });
 
 /* Age gate — 18+ confirmation, under-18 option, rickroll and persistence are
-   intentional and preserved exactly in behaviour. */
-if (!LS.get('ageok', false)) {
+   intentional and preserved exactly in behaviour. The gate also gates network
+   work: nothing is requested until the user has actually confirmed, so a
+   first-time visitor downloads no posts and no thumbnails behind the overlay. */
+readHash();
+syncUI();
+renderTags();
+
+let feedStarted = false;
+function startFeed() {
+  if (feedStarted) return;                 /* exactly once, never twice */
+  feedStarted = true;
+  if (S.tags.length) {
+    emptyEl.hidden = true;
+    toolbar.hidden = false;
+    feedfoot.hidden = false;
+    loadMore();
+  } else {
+    resetHome();
+  }
+}
+if (LS.get('ageok', false)) {
+  startFeed();                             /* returning visitor: start now */
+} else {
   $('ageGate').hidden = false;
   syncBodyLock();
   $('ageYes').onclick = () => {
     LS.set('ageok', true);
     $('ageGate').hidden = true;
     syncBodyLock();
+    startFeed();                          /* and only now the first request */
   };
   $('ageNo').onclick = () => location.replace(RICKROLL);
 }
-
-readHash();
-syncUI();
-renderTags();
-
-if (S.tags.length) {
-  emptyEl.hidden = true;
-  toolbar.hidden = false;
-  feedfoot.hidden = false;
-  loadMore();
-} else {
-  resetHome();
-}
 window.addEventListener('hashchange', () => {
+  if (!feedStarted) return;                /* the gate decides when we begin */
   S.tags = [];
   readHash();
   S.tags.length ? doSearch() : resetHome();
