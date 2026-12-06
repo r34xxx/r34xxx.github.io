@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#07080b">
-<title>r34 viewer — adult index</title>
+<title>r34 viewer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2308090c'/%3E%3Ctext x='7' y='42' fill='%23e8622a' font-family='monospace' font-size='29' font-weight='700'%3Er34%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -187,17 +187,55 @@ input[type=range]{accent-color:var(--accent);width:100%;cursor:pointer}
 .card.skel .thumb{background:var(--sur2);position:relative;overflow:hidden}
 .card.skel .thumb::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 28%,rgba(255,255,255,.055) 50%,transparent 72%);background-size:200% 100%;animation:shim 1.3s linear infinite}
 @keyframes shim{to{background-position:-200% 0}}
-.badges{position:absolute;top:10px;left:10px;z-index:2;display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 38px)}
+.badges{position:absolute;top:10px;left:10px;z-index:2;display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 88px)}
 .badge{display:flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:7px;background:rgba(5,7,11,.68);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.1);font:700 9.5px var(--mono);letter-spacing:.1em;color:#cfd4dc}
 .badge.video{color:#ffb083;border-color:rgba(255,46,46,.3)}
 .badge.gif{color:var(--blue)}
 .badge.image{color:#dfe4ec;border-color:rgba(255,255,255,.16)}
 .badge.ai{color:#c9b8ff;border-color:rgba(167,139,250,.38);background:rgba(28,20,45,.72)}
-.rating-dot{position:absolute;top:13px;right:42px;z-index:2;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 3px rgba(5,7,11,.65)}
+/* Sits left of the like + info buttons (see .card-info / .card-like) so the
+   dot is never tucked behind them. */
+.rating-dot{position:absolute;top:13px;right:75px;z-index:2;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 3px rgba(5,7,11,.65)}
 .rating-dot.s{background:var(--safe)}.rating-dot.q{background:var(--warn)}.rating-dot.e{background:var(--danger)}
 .card-info{position:absolute;top:8px;right:8px;z-index:4;width:27px;height:27px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#dfe4ec;background:rgba(5,7,11,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);opacity:.82;transition:opacity var(--dur),background var(--dur),border-color var(--dur),color var(--dur)}
 .card-info:hover,.card-info:focus-visible{opacity:1;background:var(--accent);border-color:rgba(255,107,107,.75);color:#fff}
 @media (hover:none){.card-info{opacity:1}}
+/* Like button — same treatment as .card-info, sitting to its left. The
+   ::after pad keeps the real touch target at ~44px without growing the chip. */
+.card-like{position:absolute;top:8px;right:calc(8px + 27px + 6px);z-index:4;width:27px;height:27px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#dfe4ec;background:rgba(5,7,11,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);opacity:.82;transition:opacity var(--dur),background var(--dur),border-color var(--dur),color var(--dur)}
+.card-like::after{content:'';position:absolute;inset:-9px}
+.card-like:hover,.card-like:focus-visible{opacity:1;color:#fff}
+/* Liked state = the heart itself turns red and solid. No tint, no glow: the
+   chip keeps the same neutral background it has when unliked. */
+.card-like.on{color:var(--accent);opacity:1}
+.card-like.pop,#lbLike.pop,.reel-fab.pop{animation:likeBounce .5s var(--ease)}
+@keyframes likeBounce{0%{transform:scale(1)}22%{transform:scale(.78)}48%{transform:scale(1.4)}70%{transform:scale(.92)}88%{transform:scale(1.06)}100%{transform:scale(1)}}
+@media (hover:none){.card-like{opacity:1}}
+#lbLike.on,.reel-fab.on{color:var(--accent)}
+/* .dock-btn.on normally adds a red tint + glow. The viewer's like button opts
+   out (that dock has no per-button background), so only the heart changes.
+   The Reel button keeps its own dark chip and just turns the heart red. */
+#lbLike.on{background:transparent;box-shadow:none}
+/* The dock heart keeps the standard "you are here" tint of .dock-btn.on. */
+#dockLiked.on{color:var(--accent)}
+/* Liked posts page heading */
+.likedhead{max-width:1800px;margin:0 auto;display:flex;align-items:baseline;gap:12px;padding:20px 26px 4px;flex-wrap:wrap}
+.likedhead h2{font:700 20px/1 var(--display);letter-spacing:-.05em}
+.likedhead span{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+/* How to use guide */
+.how-modal{width:min(680px,100%)}
+.how-intro{color:var(--dim);font-size:13.5px;line-height:1.6;margin-bottom:16px}
+.how-sec{border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:rgba(255,255,255,.022);margin-bottom:10px}
+.how-sec:last-child{margin-bottom:0}
+.how-sec h3{display:flex;align-items:center;gap:9px;font:700 13.5px var(--sans);margin-bottom:9px;color:var(--tx)}
+.how-ico{width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--accent);background:var(--accent-dim);border:1px solid rgba(255,46,46,.24);flex:none}
+.how-sec ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+.how-sec li{font-size:13px;line-height:1.5;color:var(--dim);padding-left:14px;position:relative}
+.how-sec li::before{content:'';position:absolute;left:0;top:7px;width:5px;height:5px;border-radius:50%;background:var(--faint)}
+.how-sec li b{color:var(--tx);font-weight:600}
+.how-sec code{font:600 12px var(--mono);color:var(--amber);background:rgba(255,255,255,.05);padding:1px 5px;border-radius:5px}
+.how-keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.how-keys .k{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--dim)}
 .cmeta{position:absolute;inset:auto 0 0 0;z-index:2;display:flex;align-items:center;gap:10px;padding:34px 12px 10px;font:700 12px var(--sans);color:var(--tx);background:linear-gradient(transparent,rgba(4,5,8,.94));opacity:0;transform:translateY(4px);transition:opacity var(--dur),transform var(--dur);font-variant-numeric:tabular-nums}
 .card:hover .cmeta,.card:focus-visible .cmeta{opacity:1;transform:none}
 .cmeta .sc{display:flex;align-items:center;gap:4px;color:var(--amber)}
@@ -463,10 +501,12 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
   .gcol{gap:8px}
   .card{border-radius:12px}
   .cmeta{padding:28px 10px 8px;font-size:11px}
-  .badges{top:8px;left:8px;gap:4px;max-width:calc(100% - 32px)}
+  .badges{top:8px;left:8px;gap:4px;max-width:calc(100% - 80px)}
   .badge{height:22px;padding:0 8px;font-size:9px}
-  .rating-dot{top:11px;right:38px}
+  .rating-dot{top:11px;right:70px}
   .card-info{top:7px;right:7px;width:25px;height:25px}
+  .card-like{top:7px;right:calc(7px + 25px + 6px);width:25px;height:25px}
+  .likedhead{padding:14px 12px 2px}
   .dock{padding:4px;gap:1px;bottom:calc(10px + env(safe-area-inset-bottom,0px));border-radius:16px}
   .dock-btn{width:44px;height:44px;border-radius:10px}
   .dock-sep{display:none}
@@ -524,7 +564,7 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
    richness it had. */
 @media (max-width:620px),(pointer:coarse){
   /* Cards are the most repeated element on screen: no blur, one shadow. */
-  .badge,.card-info{background:rgba(5,7,11,.82);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .badge,.card-info,.card-like{background:rgba(5,7,11,.82);-webkit-backdrop-filter:none;backdrop-filter:none}
   .card{box-shadow:0 1px 0 rgba(255,255,255,.04) inset;transition:border-color var(--dur)}
   .card.skel .thumb::after{animation:none;background:linear-gradient(100deg,transparent,rgba(255,255,255,.05),transparent)}
   /* Fixed chrome: keep the glass feel, halve the blur work. */
@@ -565,6 +605,7 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
 </header>
 
 <div class="tagsbar" id="tagsbar"></div>
+<div class="likedhead" id="likedHead" hidden><h2>Liked Posts</h2><span id="likedCount">0 posts saved</span></div>
 
 <div class="resbar" id="toolbar" hidden>
   <span class="resinfo" id="resinfo" aria-live="polite"></span>
@@ -639,6 +680,7 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
   <button class="dock-btn" id="dockSearch" data-tip="Search  /" aria-label="Search" aria-keyshortcuts="/"><span id="icSearchBtn" aria-hidden="true"></span><span class="dock-mini" aria-hidden="true">/</span></button>
   <button class="dock-btn" id="dockFilters" data-tip="Filters  F" aria-label="Filters" aria-keyshortcuts="F" aria-haspopup="dialog" aria-controls="fbar" aria-expanded="false"><span id="icFilters" aria-hidden="true"></span><span class="dock-mini" aria-hidden="true">F</span><span class="dock-count" id="filterCount" hidden></span></button>
   <button class="dock-btn" id="dockReel" data-tip="Vertical mode  R" aria-label="Open vertical scrolling mode" aria-keyshortcuts="R"><span id="icReel" aria-hidden="true"></span><span class="dock-mini" aria-hidden="true">R</span></button>
+  <button class="dock-btn" id="dockLiked" data-tip="Liked posts" aria-label="Liked posts" aria-pressed="false"><span id="icLiked" aria-hidden="true"></span><span class="dock-count" id="likeCount" hidden></span></button>
   <div class="dock-sep" aria-hidden="true"></div>
   <button class="dock-btn" id="dockSettings" data-tip="Settings" aria-label="Settings"><span id="icSettings" aria-hidden="true"></span></button>
   <button class="dock-btn" id="dockHelp" data-tip="Keyboard shortcuts  ?" aria-label="Keyboard shortcuts" aria-keyshortcuts="?"><span id="icHelp" aria-hidden="true"></span><span class="dock-mini" aria-hidden="true">?</span></button>
@@ -668,6 +710,7 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
     <button class="dock-btn" id="lbCopy" data-tip="Copy file URL" aria-label="Copy file URL"></button>
     <button class="dock-btn" id="lbPost" data-tip="View original post" aria-label="View original post"></button>
     <button class="dock-btn" id="lbInfo" data-tip="Post details  i" aria-label="Post details"></button>
+    <button class="dock-btn" id="lbLike" data-tip="Like post" aria-label="Like post" aria-pressed="false"></button>
   </nav>
 </div>
 
@@ -677,6 +720,7 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
   <span class="reel-count" id="reelCount" aria-live="polite">0 / 0</span>
   <button class="reel-close" id="reelClose" data-tip="Close  Esc" aria-label="Close vertical mode"></button>
   <div class="reel-actions" aria-label="Vertical mode controls">
+    <button class="reel-fab" id="reelLike" data-tip="Like post" aria-label="Like post" aria-pressed="false"></button>
     <button class="reel-fab" id="reelPrev" data-tip="Previous  ↑" aria-label="Previous media"></button>
     <button class="reel-fab" id="reelNext" data-tip="Next  ↓" aria-label="Next media"></button>
     <button class="reel-fab" id="reelMute" data-tip="Unmute  M" aria-label="Toggle sound"></button>
@@ -706,6 +750,7 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
       <div class="msec">
         <h3>Browsing</h3>
         <div class="mrow"><span>Hover video previews<small>Only one preview at a time; never competes with playback</small></span><div class="tog on" id="prevTog" role="switch" aria-checked="true" aria-label="Hover video previews" tabindex="0"></div></div>
+        <div class="mrow"><span>How to use<small>Reopen the quick guide</small></span><button class="btn-quiet ico-only" id="howBtn" aria-label="Open the how to use guide" data-tip="Guide"></button></div>
         <div class="mrow"><span>Search history<small>Saved locally on this device</small></span><button class="btn-quiet ico-only" id="clearHist" aria-label="Clear history" data-tip="Clear"></button></div>
         <div class="mrow"><span>Debug panel<small>Request counters and recent requests</small></span><button class="btn-quiet ico-only" id="dbgBtn" aria-label="Toggle debug panel" data-tip="Debug"></button></div>
       </div>
@@ -749,6 +794,95 @@ kbd{display:inline-block;font:600 11px/1.4 var(--mono);background:var(--sur3);bo
         <tr><th><kbd>0</kbd></th><td>Reset zoom</td></tr>
         <tr><th>Double-tap</th><td>Toggle zoom on the image</td></tr>
       </table>
+    </div>
+  </div>
+</div>
+
+<!-- HOW TO USE -->
+<div class="overlay" id="howModal" hidden>
+  <div class="modal how-modal" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+    <div class="modal-head"><h2 id="howTitle">How to use</h2><button class="icon-btn" id="howClose" aria-label="Close the guide"></button></div>
+    <div class="modal-body">
+      <p class="how-intro">Everything runs in this one page — no account, no sign-up, no upload. Here's the quick tour so nothing is a mystery.</p>
+
+      <section class="how-sec">
+        <h3><span class="how-ico" id="howIcoSearch"></span>Finding posts</h3>
+        <ul>
+          <li><b>Search by tag.</b> Type something like <code>solo</code> or <code>1girl</code> and hit Enter. You can stack tags — <code>solo rating:explicit</code> — or exclude one with a minus.</li>
+          <li><b>Suggestions</b> pop in while you type; use <kbd>↑</kbd><kbd>↓</kbd> to pick and <kbd>Enter</kbd> to search.</li>
+          <li><b>History</b> appears when the box is empty, so repeat searches are one tap.</li>
+          <li><b>Home</b> (the logo or the dock's home button) shows the general feed.</li>
+        </ul>
+      </section>
+
+      <section class="how-sec">
+        <h3><span class="how-ico" id="howIcoFilters"></span>Filters</h3>
+        <ul>
+          <li><b>Media type</b> — all, images, GIFs or videos.</li>
+          <li><b>Minimum score</b> — hides anything below the score you pick.</li>
+          <li><b>Hide AI</b> — keeps AI-generated posts out of the results.</li>
+          <li><b>Blacklist</b> — tags you never want to see again, set from Settings.</li>
+          <li><b>Sorting</b> — top scored, newest, or random.</li>
+        </ul>
+      </section>
+
+      <section class="how-sec">
+        <h3><span class="how-ico" id="howIcoGallery"></span>Gallery</h3>
+        <ul>
+          <li><b>Click a card</b> to open it full size; <kbd>←</kbd><kbd>→</kbd> or the arrows move between posts.</li>
+          <li><b>Zoom</b> with <kbd>+</kbd><kbd>-</kbd><kbd>0</kbd>, the on-screen buttons, or a double-click / double-tap.</li>
+          <li><b>The <code>i</code> button</b> shows uploader, tags, score and comments.</li>
+          <li><b>The heart</b> saves a post to your Liked Posts.</li>
+          <li>Cards come in Small / Medium / Large from the toolbar.</li>
+        </ul>
+      </section>
+
+      <section class="how-sec">
+        <h3><span class="how-ico" id="howIcoHeart"></span>Liked Posts</h3>
+        <ul>
+          <li><b>Like anything</b> with the heart on a card, in the viewer, or in Reel mode — the button turns red.</li>
+          <li><b>Find them</b> with the heart in the bottom dock. The number on it is how many you've saved.</li>
+          <li>Filters, sorting, the viewer and Reel mode all work there too.</li>
+          <li><b>They're stored in this browser</b> (IndexedDB). Clearing site data, using private browsing, or switching browser or device means they won't be there — so they're not a backup.</li>
+        </ul>
+      </section>
+
+      <section class="how-sec">
+        <h3><span class="how-ico" id="howIcoReel"></span>Reel Mode</h3>
+        <ul>
+          <li><b>Vertical feed</b>, one post per screen — scroll, or use <kbd>↑</kbd><kbd>↓</kbd> / <kbd>PgUp</kbd><kbd>PgDn</kbd> / the on-screen arrows.</li>
+          <li><b>Tap a video</b> to pause or play it; the sound button (or <kbd>M</kbd>) unmutes.</li>
+          <li>Still images and GIFs can be zoomed and double-tapped, just like the viewer.</li>
+          <li>Coming from Liked Posts, Reel only shows your liked posts.</li>
+        </ul>
+      </section>
+
+      <section class="how-sec">
+        <h3><span class="how-ico" id="howIcoKeys"></span>Keyboard shortcuts</h3>
+        <div class="how-keys">
+          <span class="k"><kbd>/</kbd> search</span>
+          <span class="k"><kbd>?</kbd> this shortcut list</span>
+          <span class="k"><kbd>Esc</kbd> close</span>
+          <span class="k"><kbd>`</kbd> debug</span>
+          <span class="k"><kbd>R</kbd> reel mode</span>
+          <span class="k"><kbd>F</kbd> filters</span>
+          <span class="k"><kbd>Enter</kbd> open card</span>
+          <span class="k"><kbd>[</kbd><kbd>]</kbd> prev / next</span>
+          <span class="k"><kbd>I</kbd> post details</span>
+          <span class="k"><kbd>Space</kbd><kbd>K</kbd> play / pause</span>
+          <span class="k"><kbd>M</kbd> mute</span>
+          <span class="k"><kbd>F</kbd> fullscreen</span>
+        </div>
+      </section>
+
+      <section class="how-sec">
+        <h3><span class="how-ico" id="howIcoGear"></span>Settings</h3>
+        <ul>
+          <li>Hover previews, search history, blacklist and the debug panel live here.</li>
+          <li>Card size, filters and sorting are remembered on this device.</li>
+          <li>You can reopen this guide any time from the <b>How to use</b> row in Settings.</li>
+        </ul>
+      </section>
     </div>
   </div>
 </div>
@@ -822,6 +956,11 @@ const IC = {
   plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
   reset:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   star:'<path d="m12 2.8 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.4l6.2-.9z"/>',
+  heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/>',
+  /* Solid variant: the liked state reads as a filled heart, not a recoloured
+     outline. Inline fill/stroke override the svg's own attributes. */
+  heartFill:'<path fill="currentColor" stroke="none" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a3 3 0 0 1 5.7 1c0 2-2.9 2.5-2.9 4.2"/><path d="M12 17.4h.01"/>',
   play:'<path d="m8 5 11 7-11 7z"/>',
   image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
   film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 15h18M8 4v16M16 4v16"/>',
@@ -840,8 +979,10 @@ const IC = {
   arrowR:'<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
   trash:'<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/>',
 };
-const icon = (n, s = 18) =>
-  '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || '') + '</svg>';
+const icon = (n, s = 18, filled = false) =>
+  '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="' + (filled ? 'currentColor' : 'none') + '"' +
+  (filled ? '' : ' stroke="currentColor"') +
+  ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || '') + '</svg>';
 const $ = id => document.getElementById(id);
 const setIcon = (id, n, s = 18) => { const el = $(id); if (el) el.innerHTML = icon(n, s); };
 
@@ -858,6 +999,11 @@ setIcon('lbClose','close'); setIcon('lbPrev','chevL'); setIcon('lbNext','chevR')
 setIcon('lbPrev2','chevL'); setIcon('lbNext2','chevR'); setIcon('lbReel','reel');
 setIcon('lbDl','open'); setIcon('lbOpen','external'); setIcon('lbCopy','copy'); setIcon('lbPost','link');
 setIcon('lbInfo','info');
+setIcon('icLiked','heart'); setIcon('lbLike','heart',18); setIcon('reelLike','heart',18);
+setIcon('howIcoSearch','search',15); setIcon('howIcoFilters','sliders',15); setIcon('howIcoGallery','image',15);
+setIcon('howIcoHeart','heart',15); setIcon('howIcoReel','reel',15); setIcon('howIcoKeys','keyboard',15); setIcon('howIcoGear','gear',15);
+setIcon('howClose','close');
+setIcon('howBtn','help',15);
 setIcon('zIn','plus'); setIcon('zOut','minus'); setIcon('zRst','reset');
 setIcon('reelPrev','chevU'); setIcon('reelNext','chevD'); setIcon('reelMute','sound'); setIcon('reelInfo','info');
 setIcon('reelZoomIn','plus',16); setIcon('reelZoomOut','minus',16);
@@ -1015,6 +1161,9 @@ LS.set('settings_ver', 2);
 const S = {
   tags: [], sort: 'score', page: 0, posts: [], seen: new Set(),
   loading: false, hasMore: false, gen: 0, ctrl: null, emptyStreak: 0,
+  /* view: which collection S.posts currently shows. 'search' is the API feed,
+     'liked' is the local IndexedDB collection. */
+  view: 'search', searchStash: null, liked: [],
   settings: Object.assign({ type:'all', minScore:0, ai:true, card:'m', previews:true }, savedSettings),
   blacklist: LS.get('blacklist', []),
   hist: LS.get('hist', []),
@@ -1151,8 +1300,12 @@ const toolbar   = $('toolbar');
 const feedfoot  = $('feedfoot');
 const footstate = $('footstate');
 const emptyEl   = $('empty');
+const likedHead = $('likedHead');
 
 function doSearch() {
+  /* Any real search leaves the Liked view and restores the search page. */
+  if (S.view === 'liked') exitLikedView();
+  syncLikeUI();                     /* dock heart / count follow the view */
   if (S.ctrl) { S.ctrl.abort(); S.ctrl = null; }
   S.gen++; S.page = 0; S.posts = []; S.seen.clear(); S.hasMore = true; S.emptyStreak = 0;
   clearGallery();
@@ -1247,8 +1400,19 @@ function updateToolbar() {
   $('resinfo').innerHTML = '<b>' + S.posts.length +
     '</b><span class="res-sep">posts</span><span class="res-page">page ' + S.page + '</span>';
 }
-function showEmpty() {
-  toolbar.hidden = true; feedfoot.hidden = true; emptyEl.hidden = false;
+/* `opts` renders a purpose-built empty state (Liked Posts); without it the
+   original "find something" markup is restored. */
+let EMPTY_HTML = null;
+function showEmpty(opts) {
+  if (EMPTY_HTML === null) EMPTY_HTML = emptyEl.innerHTML;
+  toolbar.hidden = true; feedfoot.hidden = true; emptyEl.hidden = false; likedHead.hidden = true;
+  if (!opts) { if (emptyEl.innerHTML !== EMPTY_HTML) emptyEl.innerHTML = EMPTY_HTML; return; }
+  emptyEl.innerHTML =
+    '<div class="empty-ico">' + icon(opts.ico || 'heart', 30) + '</div>' +
+    '<h2>' + esc(opts.title) + '</h2><p>' + opts.body + '</p>' +
+    (opts.cta ? '<div class="sugg"><button type="button" id="emptyCta">' + esc(opts.cta) + '</button></div>' : '');
+  const cta = $('emptyCta');
+  if (cta && opts.fn) cta.onclick = opts.fn;
 }
 /* ── automatic loading ───────────────────────────────────────────────────
    One decision function, three callers, so a finished batch can never chain
@@ -1278,6 +1442,258 @@ addEventListener('scroll', () => {
   scT = requestAnimationFrame(() => { scT = 0; prefetchCheck(); });
 }, { passive: true });
 $('dockTop').onclick = () => scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+
+/* ═══════════════════════════════════════════════════════════════════════
+   LIKED POSTS — IndexedDB store + view switch
+   Metadata and URLs only: no image/video bytes are ever stored.
+   ═══════════════════════════════════════════════════════════════════════ */
+const LIKE_DB = 'r34-likes', LIKE_STORE = 'posts';
+let likeDB = null, likeIdbOk = true;
+/* Resolves true/false once, after the store is open (or known to be
+   unavailable). Everything that reads liked state waits on this one promise. */
+const likesReady = new Promise(resolve => {
+  let settled = false;
+  const finish = ok => { if (settled) return; settled = true; likeIdbOk = ok; resolve(ok); };
+  let open = null;
+  try { open = indexedDB.open(LIKE_DB, 1); } catch { finish(false); return; }
+  if (!open) { finish(false); return; }
+  open.onupgradeneeded = () => {
+    const db = open.result;
+    if (!db.objectStoreNames.contains(LIKE_STORE)) {
+      const st = db.createObjectStore(LIKE_STORE, { keyPath: 'id' });
+      st.createIndex('likedAt', 'likedAt');
+    }
+  };
+  open.onsuccess = () => { likeDB = open.result; finish(true); };
+  open.onerror = () => { console.warn('[r34] likes db error', open.error); finish(false); };
+  open.onblocked = () => finish(false);
+});
+function likeTx(mode, fn) {
+  return new Promise((resolve, reject) => {
+    if (!likeDB) return reject(new Error('IndexedDB unavailable'));
+    let tx;
+    try { tx = likeDB.transaction(LIKE_STORE, mode); } catch (e) { return reject(e); }
+    const req = fn(tx.objectStore(LIKE_STORE));
+    tx.oncomplete = () => resolve(req && req.result !== undefined ? req.result : undefined);
+    tx.onerror = () => reject(tx.error || new Error('transaction failed'));
+    tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
+  });
+}
+/* One normalisation everywhere, so a record stored months ago renders with the
+   same code path as a fresh API response. Nothing outside this object is kept,
+   and the API response itself is never mutated. */
+function normalizeLike(p) {
+  const raw = (p && typeof p === 'object') ? p : {};
+  const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  return {
+    id: raw.id,
+    tags: raw.tags || '',
+    score: num(raw.score),
+    rating: raw.rating || '?',
+    width: num(raw.width),
+    height: num(raw.height),
+    owner: raw.owner || '',
+    preview_url: raw.preview_url || '',
+    sample_url: raw.sample_url || '',
+    file_url: raw.file_url || '',
+    description: raw.description || raw.commentary || '',
+    likedAt: num(raw.likedAt) || Date.now(),
+  };
+}
+const likePut = p => { const rec = normalizeLike(p); rec.likedAt = Date.now(); return likeTx('readwrite', s => s.put(rec)); };
+const likeDel = id => likeTx('readwrite', s => s.delete(id));
+const likeAll = () => likeTx('readonly', s => s.getAll());
+const likeGet = id => likeTx('readonly', s => s.get(id));
+
+/* ── like state + UI sync ─────────────────────────────────────────────────── */
+S.likedIds = new Set();
+const isLiked = p => !!(p && p.id != null && S.likedIds.has(p.id));
+function paintLike(btn, liked) {
+  if (!btn || btn._liked === liked) return;
+  btn._liked = liked;
+  btn.classList.toggle('on', liked);
+  btn.setAttribute('aria-pressed', String(liked));
+  const label = liked ? 'Remove from liked' : 'Like post';
+  btn.setAttribute('aria-label', label);
+  btn.dataset.tip = label;
+  /* Liked = a solid red heart; unliked = the plain outline. */
+  btn.innerHTML = icon(liked ? 'heartFill' : 'heart', btn._isize || 15);
+}
+function popLike(btn, liked) {
+  if (!btn || !liked || reduceMotion) return;
+  btn.classList.remove('pop');
+  void btn.offsetWidth;
+  btn.classList.add('pop');
+  setTimeout(() => btn.classList.remove('pop'), 460);
+}
+/* One call repaints every surface that is currently on screen. */
+function syncLikeUI() {
+  const lbBtn = $('lbLike');
+  if (lbBtn && !lbEl.hidden) paintLike(lbBtn, isLiked(S.posts[S.lb.i]));
+  const rBtn = $('reelLike');
+  if (rBtn && !reelEl.hidden) paintLike(rBtn, isLiked(S.posts[R.i]));
+  for (const b of document.querySelectorAll('.card-like[data-id]')) paintLike(b, S.likedIds.has(+b.dataset.id));
+  const dock = $('dockLiked'), badge = $('likeCount');
+  if (dock) {
+    const on = S.view === 'liked';
+    dock.classList.toggle('on', on);
+    dock.setAttribute('aria-pressed', String(on));
+  }
+  if (badge) { badge.hidden = !S.liked.length; badge.textContent = S.liked.length > 99 ? '99+' : String(S.liked.length); }
+}
+/* The single like/unlike path for cards, the viewer and Reel. */
+async function toggleLike(p, btn) {
+  if (!p || p.id == null) return;
+  if (!S.likedIds.has(p.id) && !likeIdbOk) {
+    toast('Local storage is blocked in this browser — likes can’t be saved', 'err');
+    return;
+  }
+  const liked = !S.likedIds.has(p.id);
+  const at = S.liked.findIndex(x => x.id === p.id);
+  const prev = at >= 0 ? S.liked[at] : null;
+  const rec = normalizeLike(p);
+  /* Optimistic UI first, rolled back if the transaction fails. */
+  if (liked) { S.likedIds.add(p.id); S.liked.unshift(rec); }
+  else { S.likedIds.delete(p.id); if (at >= 0) S.liked.splice(at, 1); }
+  popLike(btn, liked);
+  syncLikeUI();
+  try {
+    if (liked) await likePut(p); else await likeDel(p.id);
+    if (liked) toast('Saved to liked posts', 'ok');
+  } catch (e) {
+    console.warn('[r34] like write failed', e);
+    if (liked) { S.likedIds.delete(p.id); S.liked = S.liked.filter(x => x.id !== p.id); }
+    else {
+      S.likedIds.add(p.id);
+      if (prev) { S.liked.splice(at, 0, prev); if (likeIdbOk) likePut(prev).catch(() => {}); }
+    }
+    syncLikeUI();
+    toast('Could not save that like', 'err');
+    return;
+  }
+  if (S.view === 'liked') afterLikedChange(p.id);
+}
+
+/* ── client-side filter / sort, shared by the Liked Posts view ──────────────
+   The search feed already encodes these in the API query (buildTagStr), so the
+   two paths must not double-apply them; this is the local-collection copy of
+   the same rules. */
+function matchFilters(p) {
+  const st = S.settings;
+  if (!p || p.id == null) return false;
+  if (st.minScore > 0 && (p.score | 0) < st.minScore) return false;
+  const pt = String(p.tags || '').split(/\s+/);
+  if (S.blacklist.some(b => pt.includes(b))) return false;
+  const m = mediaOf(p);
+  if (st.ai && pt.some(t => AI_TAGS.includes(t))) return false;
+  if (st.type === 'video' && !m.video) return false;
+  if (st.type === 'gif' && !m.gif) return false;
+  if (st.type === 'image' && (m.gif || m.video)) return false;
+  return true;
+}
+function sortPosts(list) {
+  const a = list.slice();
+  if (S.sort === 'id') a.sort((x, y) => (y.id | 0) - (x.id | 0));
+  else if (S.sort === 'random') a.sort(() => Math.random() - .5);
+  else a.sort((x, y) => (y.score | 0) - (x.score | 0));
+  return a;
+}
+const filterPosts = list => sortPosts(list.filter(matchFilters));
+
+/* ── Liked Posts view ─────────────────────────────────────────────────────── */
+function renderLikedCollection() {
+  clearGallery();
+  likedHead.hidden = false;
+  S.posts = filterPosts(S.liked);
+  const cards = S.posts.map(cardEl);
+  placeBatch(cards);
+  hydrateBatch(cards);
+  const n = S.liked.length;
+  $('likedCount').textContent = n + (n === 1 ? ' post saved' : ' posts saved');
+  $('resinfo').innerHTML = '<b>' + S.posts.length + '</b><span class="res-sep">shown</span>' +
+    '<span class="res-page">' + n + ' saved</span>';
+  toolbar.hidden = false;
+  feedfoot.hidden = true;
+  if (!S.posts.length) {
+    showEmpty(n
+      ? { title: 'No liked posts match your filters', ico: 'sliders',
+          body: 'Loosen the media type, minimum score or the AI filter — or reset everything.',
+          cta: 'Reset filters', fn: likedResetFilters }
+      : { title: 'No liked posts yet', ico: 'heart',
+          body: 'Tap the heart on any post to save it here. Likes live in this browser only.',
+          cta: 'Browse posts', fn: () => exitLikedView() });
+  } else emptyEl.hidden = true;
+  syncLikeUI();
+}
+function likedResetFilters() {
+  S.settings.type = 'all'; S.settings.minScore = 0; S.settings.ai = true;
+  saveSt(); syncUI(); renderLikedCollection();
+}
+/* A like changed somewhere in the Liked view: refresh the collection, and if
+   Reel mode is open keep it pointing at a valid post. */
+function afterLikedChange(id) {
+  const wasActive = !reelEl.hidden && isLiked(S.posts[R.i]) === false && S.posts[R.i] && S.posts[R.i].id === id;
+  renderLikedCollection();
+  if (reelEl.hidden) return;
+  const at = Math.max(0, Math.min(R.i, S.posts.length - 1));
+  if (!S.posts.length) { closeReel(); return; }
+  if (wasActive || at !== R.i) {
+    reelVp.replaceChildren();
+    R.i = -1; R.locked = false;
+    ensureRange(0, at + 1);
+    setActive(at, true);
+    reelVp.scrollTop = at * reelVp.clientHeight;
+  }
+}
+function enterLikedView() {
+  if (S.view === 'liked') return;
+  if (S.ctrl) { try { S.ctrl.abort(); } catch {} S.ctrl = null; }
+  S.loading = false;
+  /* Freeze the search page exactly as it is: tags, loaded posts, paging state
+     and scroll position, so switching back restores it with no new request. */
+  S.searchStash = {
+    tags: S.tags, posts: S.posts, page: S.page, seen: S.seen,
+    hasMore: S.hasMore, gen: S.gen, ctrl: null, emptyStreak: S.emptyStreak,
+    scrollY: scrollY,
+  };
+  S.view = 'liked';
+  S.tags = []; S.posts = []; S.page = 0; S.seen = new Set();
+  S.hasMore = false; S.gen++; S.emptyStreak = 0;
+  if (!$('fbar').hidden) toggleFilters(false);
+  renderTags();
+  renderLikedCollection();
+}
+function exitLikedView() {
+  if (S.view !== 'liked') return;
+  const st = S.searchStash;
+  S.view = 'search';
+  S.searchStash = null;
+  likedHead.hidden = true;
+  if (st) {
+    S.tags = st.tags; S.posts = st.posts; S.page = st.page; S.seen = st.seen;
+    S.hasMore = st.hasMore; S.gen = st.gen + 1; S.emptyStreak = st.emptyStreak;
+    renderTags();
+    clearGallery();
+    const cards = S.posts.map(cardEl);
+    placeBatch(cards); hydrateBatch(cards);
+    if (!S.posts.length) showEmpty();
+    else {
+      emptyEl.hidden = true; toolbar.hidden = false; feedfoot.hidden = false;
+      updateToolbar(); setFootState(S.hasMore ? '' : 'end');
+    }
+    scrollTo(0, st.scrollY || 0);
+  } else {
+    resetHome();
+  }
+  syncLikeUI();
+}
+/* Cheap variant for paths that are about to search anyway (logo / home / new
+   query): drop the liked framing without rebuilding the cards first. */
+function dropLikedView() {
+  S.view = 'search'; S.searchStash = null; S.hasMore = true; likedHead.hidden = true;
+  /* Without this the dock heart keeps its "active" tint after leaving. */
+  syncLikeUI();
+}
 
 /* ═══════════════════════════════════════════════════════════════════════
    MASONRY GALLERY + CARDS
@@ -1360,6 +1776,7 @@ function cardEl(p) {
       badges +
       '<span class="rating-dot ' + rating + '" title="' + esc(p.rating || '?') + '"></span>' +
       '<button class="card-info" type="button" aria-label="Post details">' + icon('info',13) + '</button>' +
+      '<button class="card-like" type="button" data-id="' + p.id + '" aria-label="Like post" aria-pressed="false" data-tip="Like post"></button>' +
       '<div class="cmeta"><span class="sc">' + icon('star',11) + (p.score ?? 0) + '</span><span class="rs">' + w + '×' + h + '</span></div>' +
     '</div>';
   const img = el.querySelector('img');
@@ -1390,6 +1807,13 @@ function cardEl(p) {
   const infoBtn = el.querySelector('.card-info');
   infoBtn.addEventListener('click', e => { e.stopPropagation(); openInfo(p); });
   infoBtn.addEventListener('keydown', e => e.stopPropagation());
+  /* Like — same handler as the viewer and Reel buttons. `data-id` lets the
+     batch sync in syncLikeUI() repaint it without touching the database. */
+  const likeBtn = el.querySelector('.card-like');
+  likeBtn._isize = 13;
+  likeBtn.addEventListener('click', e => { e.stopPropagation(); toggleLike(p, likeBtn); });
+  likeBtn.addEventListener('keydown', e => e.stopPropagation());
+  paintLike(likeBtn, isLiked(p));
   if (type === 'video' && m.video) attachPreview(el, m.video);
   return el;
 }
@@ -1495,10 +1919,16 @@ function renderTags() {
   const c = $('clearTags'); if (c) c.onclick = resetHome;
 }
 function resetHome() {
+  /* Coming from Liked, the cards are about to be replaced anyway, so skip the
+     restore-and-rebuild round trip. */
+  if (S.view === 'liked') dropLikedView();
   S.tags = [];
   doSearch();
 }
 function addTags(str) {
+  /* Leave the Liked view first: exitLikedView() restores the stashed tags, so
+     doing it after the push would silently drop the tag being added. */
+  if (S.view === 'liked') exitLikedView();
   let changed = false;
   String(str).toLowerCase().split(/\s+/).forEach(t => {
     t = t.trim();
@@ -1617,10 +2047,19 @@ function syncUI() {
   $('sortSel').value = S.sort;
 }
 const saveSt = () => LS.set('settings', S.settings);
+/* Applies a filter/sort change to whatever collection is on screen: the local
+   liked list never hits the API, the search feed always does. */
+function applyFeedChange() {
+  if (S.view === 'liked') { renderLikedCollection(); return; }
+  doSearch();
+}
 function resetFilterValues() {
   S.settings.type = 'all'; S.settings.minScore = 0; S.settings.ai = true;
   saveSt(); syncUI();
-  if ($('fbar').hidden) { if (S.tags.length) doSearch(); }
+  if ($('fbar').hidden) {
+    if (S.view === 'liked') renderLikedCollection();
+    else if (S.tags.length) doSearch();
+  }
   else filterDirty = true;
 }
 function toggleFilters(force) {
@@ -1638,7 +2077,7 @@ function toggleFilters(force) {
     fb.hidden = true; scrim.hidden = true;
     document.body.classList.remove('filter-open');
     $('dockFilters').setAttribute('aria-expanded', 'false');
-    if (filterDirty) { filterDirty = false; doSearch(); }
+    if (filterDirty) { filterDirty = false; applyFeedChange(); }
     else syncUI();
     if (filterLastFocus && filterLastFocus.isConnected) filterLastFocus.focus({ preventScroll:true });
   }
@@ -1653,7 +2092,7 @@ function segBind(id, fn, search = true) {
     fn(b.dataset.v); syncUI();
     if (!search) return;
     if (!$('fbar').hidden) filterDirty = true;
-    else doSearch();
+    else applyFeedChange();
   });
 }
 segBind('segType', v => S.settings.type = v);
@@ -1664,16 +2103,16 @@ $('scoreRange').oninput = e => {
 };
 $('scoreRange').onchange = () => {
   syncUI();
-  if ($('fbar').hidden) doSearch();
+  if ($('fbar').hidden) applyFeedChange();
 };
 function toggleAI() {
   S.settings.ai = !S.settings.ai; saveSt(); syncUI();
   if (!$('fbar').hidden) filterDirty = true;
-  else doSearch();
+  else applyFeedChange();
 }
 $('aiTog').onclick = toggleAI;
 $('aiTog').onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleAI(); } };
-$('sortSel').onchange = e => { S.sort = e.target.value; writeHash(); doSearch(); };
+$('sortSel').onchange = e => { S.sort = e.target.value; writeHash(); applyFeedChange(); };
 function togglePreviews() { S.settings.previews = !S.settings.previews; saveSt(); syncUI(); if (!S.settings.previews) killPreview(); }
 $('prevTog').onclick = togglePreviews;
 $('prevTog').onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); togglePreviews(); } };
@@ -1687,7 +2126,8 @@ function renderBL() {
   $('blList').querySelectorAll('.rm').forEach(b => b.onclick = () => {
     S.blacklist = S.blacklist.filter(t => t !== b.dataset.t);
     LS.set('blacklist', S.blacklist); renderBL();
-    if (S.tags.length) doSearch();
+    if (S.view === 'liked') renderLikedCollection();
+    else if (S.tags.length) doSearch();
   });
 }
 function addBL() {
@@ -1695,7 +2135,8 @@ function addBL() {
   if (!v) return;
   if (!S.blacklist.includes(v)) {
     S.blacklist.push(v); LS.set('blacklist',S.blacklist); renderBL();
-    if (S.tags.length) doSearch();
+    if (S.view === 'liked') renderLikedCollection();
+    else if (S.tags.length) doSearch();
   }
   $('blInput').value = '';
   closeBlDrop();
@@ -1763,7 +2204,8 @@ $('dbgClose').onclick = () => toggleDbg(false);
 function syncBodyLock() {
   document.body.classList.toggle('locked',
     !$('lb').hidden || !$('reel').hidden || !$('ageGate').hidden ||
-    !$('settingsModal').hidden || !$('helpModal').hidden || !$('infoModal').hidden);
+    !$('settingsModal').hidden || !$('helpModal').hidden || !$('infoModal').hidden ||
+    !$('howModal').hidden);
 }
 function openModal(id) {
   if (!$('fbar').hidden) toggleFilters(false);
@@ -1783,12 +2225,28 @@ function openSettings() { renderBL(); openModal('settingsModal'); }
 function toggleHelp() { $('helpModal').hidden ? openModal('helpModal') : closeModal('helpModal'); }
 $('dockSettings').onclick = openSettings;
 $('dockHelp').onclick = toggleHelp;
+$('dockLiked').onclick = () => { S.view === 'liked' ? exitLikedView() : enterLikedView(); };
+/* How to Use guide — one implementation, reachable from Settings and from the
+   first-visit check. */
+function openHowTo() { openModal('howModal'); }
+$('howClose').onclick = () => closeModal('howModal');
+$('howModal').addEventListener('click', e => { if (e.target === $('howModal')) closeModal('howModal'); });
+$('howBtn').onclick = () => { closeModal('settingsModal'); openHowTo(); };
+let guideSeen = LS.get('guide_seen', false);
+function maybeShowGuide() {
+  if (guideSeen) return;
+  guideSeen = true;
+  LS.set('guide_seen', true);
+  /* Small delay so the age gate's own transition is finished first. */
+  setTimeout(openHowTo, reduceMotion ? 60 : 280);
+}
 $('modalClose').onclick = () => closeModal('settingsModal');
 $('helpClose').onclick = () => closeModal('helpModal');
 $('settingsModal').addEventListener('click', e => { if (e.target === $('settingsModal')) closeModal('settingsModal'); });
 $('helpModal').addEventListener('click', e => { if (e.target === $('helpModal')) closeModal('helpModal'); });
 function trapFocus(e) {
-  const modal = !$('helpModal').hidden ? $('helpModal') : !$('settingsModal').hidden ? $('settingsModal') :
+  const modal = !$('helpModal').hidden ? $('helpModal') : !$('howModal').hidden ? $('howModal') :
+    !$('settingsModal').hidden ? $('settingsModal') :
     !$('infoModal').hidden ? $('infoModal') : !$('ageGate').hidden ? $('ageGate') : null;
   if (!modal || e.key !== 'Tab') return false;
   const items = [...modal.querySelectorAll('button,input,select,a[href],[tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled && el.offsetParent !== null);
@@ -2014,6 +2472,7 @@ function renderLB() {
   $('lbPost').onclick = () => window.open(postUrl, '_blank', 'noopener,noreferrer');
   $('lbReel').onclick = () => openReel(S.lb.i);
   $('lbInfo').onclick = () => openInfo(p);
+  paintLike($('lbLike'), isLiked(p));
 
   if (!m.file && !m.thumb) {
     viewerError('No media available', null, p.id);
@@ -2174,6 +2633,7 @@ function renderLB() {
 }
 
 /* Lightbox buttons + gestures */
+$('lbLike').onclick = () => toggleLike(S.posts[S.lb.i], $('lbLike'));
 $('lbClose').onclick = closeLB;
 $('lbPrev').onclick = $('lbPrev2').onclick = () => navLB(-1);
 $('lbNext').onclick = $('lbNext2').onclick = () => navLB(1);
@@ -2464,6 +2924,7 @@ function setActive(k, force) {
   $('reelCount').textContent = (k + 1) + ' / ' + S.posts.length;
   $('reelPrev').disabled = k <= 0;
   $('reelNext').disabled = k >= S.posts.length - 1;
+  paintLike($('reelLike'), isLiked(S.posts[k]));
   syncReelZoomUI();
   if (k >= S.posts.length - 2 && S.hasMore) loadMore();
 }
@@ -2491,6 +2952,7 @@ function openReel(i) {
   if (!lbEl.hidden) closeLB();
   if ($('settingsModal').hidden === false) closeModal('settingsModal');
   if ($('helpModal').hidden === false) closeModal('helpModal');
+  if ($('howModal').hidden === false) closeModal('howModal');
   S.lastFocus = document.activeElement;
   const k = Math.max(0, Math.min(i < 0 ? 0 : i, S.posts.length - 1));
   reelVp.replaceChildren();
@@ -2502,6 +2964,7 @@ function openReel(i) {
   setActive(k, true);
   reelVp.scrollTop = k * reelVp.clientHeight;
   reelVp.focus();
+  syncLikeUI();
 }
 function closeReel() {
   if (reelEl.hidden) return;
@@ -2522,6 +2985,7 @@ function setMute(m) {
   $('reelMute').dataset.tip = m ? 'Unmute  M' : 'Mute  M';
 }
 $('reelMute').onclick = () => setMute(!R.muted);
+$('reelLike').onclick = () => toggleLike(S.posts[R.i], $('reelLike'));
 /* Reel zoom — one handler each, bound once at init. */
 $('reelZoomIn').onclick = () => { const p = reelPz(); if (p) p.zoomIn({ animate: !reduceMotion }); };
 $('reelZoomOut').onclick = () => { const p = reelPz(); if (p) p.zoomOut({ animate: !reduceMotion }); };
@@ -2554,6 +3018,7 @@ function isTyping(t) {
 }
 function handleEscape() {
   if (!$('helpModal').hidden) { closeModal('helpModal'); return; }
+  if (!$('howModal').hidden) { closeModal('howModal'); return; }
   if (!$('settingsModal').hidden) { closeModal('settingsModal'); return; }
   if (!$('infoModal').hidden) { closeInfo(); return; }
   if (!$('fbar').hidden) { toggleFilters(false); return; }
@@ -2687,6 +3152,7 @@ function startFeed() {
      loadMore() directly here (as this did before) never fetched anything. */
   if (S.tags.length) doSearch();
   else resetHome();
+  maybeShowGuide();                        /* first visit only, after the gate */
 }
 if (LS.get('ageok', false)) {
   startFeed();                             /* returning visitor: start now */
@@ -2701,8 +3167,27 @@ if (LS.get('ageok', false)) {
   };
   $('ageNo').onclick = () => location.replace(RICKROLL);
 }
+/* Load the liked index once, then repaint the like buttons that are already on
+   screen (and the Liked page, if it happens to be open). */
+likesReady.then(async ok => {
+  if (!ok) {
+    toast('Local storage is blocked in this browser — likes can’t be saved', 'err');
+    return;
+  }
+  try {
+    const all = await likeAll();
+    S.liked = (all || []).map(normalizeLike).sort((a, b) => b.likedAt - a.likedAt);
+    S.likedIds = new Set(S.liked.map(p => p.id));
+  } catch (e) {
+    console.warn('[r34] could not read liked posts', e);
+    toast('Could not read your liked posts', 'err');
+  }
+  syncLikeUI();
+  if (S.view === 'liked') renderLikedCollection();
+});
 window.addEventListener('hashchange', () => {
   if (!feedStarted) return;                /* the gate decides when we begin */
+  if (S.view === 'liked') exitLikedView(); /* before the tags are replaced */
   S.tags = [];
   readHash();
   S.tags.length ? doSearch() : resetHome();
